@@ -1,0 +1,12 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/custom_red" />
+    <item>
+        <bitmap
+            android:gravity="center"
+            android:src="@drawable/moreplex_splash_screen"
+            android:tileMode="disabled"
+            android:width="100dp"
+            android:height="100dp"
+            />
+    </item>
+</layer-list>
