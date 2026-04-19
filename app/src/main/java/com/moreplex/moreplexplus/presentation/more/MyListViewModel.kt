@@ -1,0 +1,79 @@
+package com.moreplex.moreplexplus.presentation.more
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.moreplex.moreplexplus.data.local.preferences.PreferencesManager
+import com.moreplex.moreplexplus.domain.model.Movie
+import com.moreplex.moreplexplus.domain.repository.UserRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+data class MyListUiState(
+    val isLoading: Boolean = false,
+    val movies: List<Movie> = emptyList(),
+    val error: String? = null
+)
+
+@HiltViewModel
+class MyListViewModel @Inject constructor(
+    private val userRepository: UserRepository,
+    private val preferencesManager: PreferencesManager
+) : ViewModel() {
+    
+    private val _uiState = MutableStateFlow(MyListUiState())
+    val uiState: StateFlow<MyListUiState> = _uiState.asStateFlow()
+    
+    init {
+        loadMyList()
+    }
+    
+    fun loadMyList() {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true, error = null)
+            
+            val profileId = preferencesManager.profileId.first()
+            if (profileId != null) {
+                userRepository.getMyList(profileId.toString()).fold(
+                    onSuccess = { movies ->
+                        _uiState.value = _uiState.value.copy(
+                            isLoading = false,
+                            movies = movies
+                        )
+                    },
+                    onFailure = { error ->
+                        _uiState.value = _uiState.value.copy(
+                            isLoading = false,
+                            error = error.message ?: "Failed to load my list"
+                        )
+                    }
+                )
+            } else {
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    error = "No profile selected"
+                )
+            }
+        }
+    }
+    
+    fun removeFromList(movieSlug: String) {
+        viewModelScope.launch {
+            val profileId = preferencesManager.profileId.first()
+            if (profileId != null) {
+                userRepository.removeFromMyList(profileId.toString(), movieSlug).fold(
+                    onSuccess = {
+                        // Reload the list
+                        loadMyList()
+                    },
+                    onFailure = { error ->
+                        _uiState.value = _uiState.value.copy(
+                            error = error.message ?: "Failed to remove from list"
+                        )
+                    }
+                )
+            }
+        }
+    }
+}

@@ -1,4 +1,4 @@
-package com.example.moreplexplus.ui.theme
+package com.moreplex.moreplexplus.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
