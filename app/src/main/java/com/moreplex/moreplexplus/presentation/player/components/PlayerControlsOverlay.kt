@@ -36,6 +36,7 @@ fun PlayerControlsOverlay(
     var showSubtitleMenu by remember { mutableStateOf(false) }
     var showAudioMenu by remember { mutableStateOf(false) }
     var showSpeedMenu by remember { mutableStateOf(false) }
+    var isMuted by remember { mutableStateOf(false) }
     
     Box(
         modifier = Modifier.fillMaxSize()
@@ -64,8 +65,10 @@ fun PlayerControlsOverlay(
             },
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(16.dp)
                 .statusBarsPadding()
+                .displayCutoutPadding()
+                .navigationBarsPadding()
+                .padding(16.dp)
         ) {
             Icon(
                 imageVector = Icons.Default.ArrowBack,
@@ -81,11 +84,10 @@ fun PlayerControlsOverlay(
                 .fillMaxWidth()
                 .align(Alignment.BottomCenter)
         ) {
-            // Bottom Gradient
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(200.dp)
+                    .height(110.dp)
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
@@ -96,14 +98,17 @@ fun PlayerControlsOverlay(
                         )
                     )
             )
-            
+
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(Color.Black)
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    // Keep the seek track and buttons above the device's system nav buttons.
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
-                // Progress Bar
+                // Progress Bar — sits low in the control bar (no top spacer) so the
+                // center of the screen stays clear.
                 ProgressBar(
                     currentPosition = uiState.currentPosition,
                     duration = uiState.duration,
@@ -113,8 +118,8 @@ fun PlayerControlsOverlay(
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
-                
-                Spacer(modifier = Modifier.height(16.dp))
+
+                Spacer(modifier = Modifier.height(6.dp))
                 
                 // Control Buttons
                 Row(
@@ -191,6 +196,22 @@ fun PlayerControlsOverlay(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        // Volume/Mute
+                        IconButton(
+                            onClick = {
+                                isMuted = !isMuted
+                                exoPlayer.volume = if (isMuted) 0f else 1f
+                                onInteraction()
+                            }
+                        ) {
+                            Icon(
+                                imageVector = if (isMuted) Icons.Default.VolumeOff else Icons.Default.VolumeUp,
+                                contentDescription = if (isMuted) "Unmute" else "Mute",
+                                tint = Color.White,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                        
                         // Subtitles
                         Box {
                             IconButton(

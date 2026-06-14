@@ -32,8 +32,14 @@ class PreferencesManager @Inject constructor(
         val USER_ID = intPreferencesKey(Constants.PREF_USER_ID)
         val PROFILE_ID = stringPreferencesKey(Constants.PREF_PROFILE_ID)
         val PROFILE_NAME = stringPreferencesKey("profile_name")
+        val PROFILE_PICTURE = stringPreferencesKey("profile_picture")
+        val USER_EMAIL = stringPreferencesKey("user_email")
+        val USER_FIRST_NAME = stringPreferencesKey("user_first_name")
+        val USER_PHONE_NUMBER = stringPreferencesKey("user_phone_number")
+        val USER_COUNTRY = stringPreferencesKey("user_country")
         val LOCALE = stringPreferencesKey(Constants.PREF_LOCALE)
         val IS_LOGGED_IN = booleanPreferencesKey(Constants.PREF_IS_LOGGED_IN)
+        val PAYMENT_REFERENCE = stringPreferencesKey("payment_reference")
     }
     
     // Auth Token
@@ -90,7 +96,63 @@ class PreferencesManager @Inject constructor(
             preferences[PreferencesKeys.PROFILE_NAME] = name
         }
     }
-    
+
+    // Profile Picture (URL of the selected profile's avatar)
+    val profilePicture: Flow<String?> = dataStore.data.map { preferences ->
+        preferences[PreferencesKeys.PROFILE_PICTURE]
+    }
+
+    suspend fun saveProfilePicture(url: String?) {
+        dataStore.edit { preferences ->
+            if (url.isNullOrBlank()) preferences.remove(PreferencesKeys.PROFILE_PICTURE)
+            else preferences[PreferencesKeys.PROFILE_PICTURE] = url
+        }
+    }
+
+    // User email (used for the anti-piracy watermark, matching the frontend)
+    val userEmail: Flow<String?> = dataStore.data.map { preferences ->
+        preferences[PreferencesKeys.USER_EMAIL]
+    }
+
+    suspend fun saveUserEmail(email: String) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.USER_EMAIL] = email
+        }
+    }
+
+    // User first name (for the dashboard "Welcome back" greeting)
+    val userFirstName: Flow<String?> = dataStore.data.map { preferences ->
+        preferences[PreferencesKeys.USER_FIRST_NAME]
+    }
+
+    suspend fun saveUserFirstName(name: String) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.USER_FIRST_NAME] = name
+        }
+    }
+
+    // User phone number
+    val userPhoneNumber: Flow<String?> = dataStore.data.map { preferences ->
+        preferences[PreferencesKeys.USER_PHONE_NUMBER]
+    }
+
+    suspend fun saveUserPhoneNumber(phoneNumber: String) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.USER_PHONE_NUMBER] = phoneNumber
+        }
+    }
+
+    // User country — used to gate the VTU modules (airtime/data/electricity/TV) to Nigeria only.
+    val userCountry: Flow<String?> = dataStore.data.map { preferences ->
+        preferences[PreferencesKeys.USER_COUNTRY]
+    }
+
+    suspend fun saveUserCountry(country: String) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.USER_COUNTRY] = country
+        }
+    }
+
     // Locale
     val locale: Flow<String> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.LOCALE] ?: Constants.DEFAULT_LOCALE
@@ -126,6 +188,23 @@ class PreferencesManager @Inject constructor(
         }
     }
     
+    // Payment Reference (for payment verification like frontend cookies)
+    val paymentReference: Flow<String?> = dataStore.data.map { preferences ->
+        preferences[PreferencesKeys.PAYMENT_REFERENCE]
+    }
+    
+    suspend fun savePaymentReference(reference: String) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.PAYMENT_REFERENCE] = reference
+        }
+    }
+    
+    suspend fun clearPaymentReference() {
+        dataStore.edit { preferences ->
+            preferences.remove(PreferencesKeys.PAYMENT_REFERENCE)
+        }
+    }
+    
     // Clear all data (logout)
     suspend fun clearAll() {
         dataStore.edit { preferences ->
@@ -141,6 +220,7 @@ class PreferencesManager @Inject constructor(
             preferences.remove(PreferencesKeys.USER_ID)
             preferences.remove(PreferencesKeys.PROFILE_ID)
             preferences.remove(PreferencesKeys.PROFILE_NAME)
+            preferences.remove(PreferencesKeys.PROFILE_PICTURE)
             preferences.remove(PreferencesKeys.IS_LOGGED_IN)
         }
     }

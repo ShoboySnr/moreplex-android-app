@@ -1,6 +1,9 @@
 package com.moreplex.moreplexplus.presentation.home.components
 
+import com.moreplex.moreplexplus.core.i18n.tr
+
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,6 +53,7 @@ fun MovieSlider(
     onMovieClick: (Movie) -> Unit = {},
     onWatchClick: (Movie) -> Unit = {},
     onAddToListClick: (Movie) -> Unit = {},
+    onMoreDetailsClick: (Movie) -> Unit = {},
     onLikeClick: (Movie, Boolean) -> Unit = { _, _ -> } // (movie, isLiked)
 ) {
     if (movies.isEmpty()) {
@@ -93,7 +97,6 @@ fun MovieSlider(
                 modifier = Modifier.fillMaxSize()
             ) {
                 // Movie cover image
-                android.util.Log.d("MovieSlider", "Loading image for ${movie.title}: ${movie.coverImageUrl}")
                 AsyncImage(
                     model = ImageRequest.Builder(LocalContext.current)
                         .data(movie.coverImageUrl)
@@ -103,7 +106,6 @@ fun MovieSlider(
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
                     onError = { error ->
-                        android.util.Log.e("MovieSlider", "Image load failed for ${movie.title}: ${error.result.throwable.message}")
                     }
                 )
                 
@@ -131,7 +133,6 @@ fun MovieSlider(
                         .padding(16.dp)
                         .fillMaxWidth()
                 ) {
-                    // Title with Heart Icon
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -143,7 +144,9 @@ fun MovieSlider(
                             color = Color.White,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .clickable { onMoreDetailsClick(movie) }
                         )
                         
                         // Like button (only show if canLike is true)
@@ -253,13 +256,12 @@ fun MovieSlider(
                     
                     Spacer(modifier = Modifier.height(16.dp))
                     
-                    // Action Buttons
                     val isContinueWatching = continueWatchingMovies.contains(movie.slug)
-                    
+
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Watch/Continue Watching Button
                         Button(
                             onClick = { onWatchClick(movie) },
                             colors = ButtonDefaults.buttonColors(
@@ -267,36 +269,55 @@ fun MovieSlider(
                                 contentColor = Color.White
                             ),
                             shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.height(48.dp)
+                            contentPadding = PaddingValues(horizontal = 10.dp),
+                            modifier = Modifier.weight(1f).height(40.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.PlayArrow,
                                 contentDescription = null,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(18.dp)
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = if (isContinueWatching) "Continue Watching" else "Watch",
-                                fontSize = 14.sp,
+                                text = if (isContinueWatching) tr("continue_watching") else tr("watch"),
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
-                        
-                        // Add to List Button
+
+                        OutlinedButton(
+                            onClick = { onMoreDetailsClick(movie) },
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp),
+                            modifier = Modifier.weight(1f).height(40.dp)
+                        ) {
+                            Text(
+                                text = tr("more_details"),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
                         OutlinedButton(
                             onClick = { onAddToListClick(movie) },
                             colors = ButtonDefaults.outlinedButtonColors(
                                 contentColor = Color.White
                             ),
                             shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.size(48.dp),
+                            modifier = Modifier.size(40.dp),
                             contentPadding = PaddingValues(0.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Add,
                                 contentDescription = "Add to List",
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }

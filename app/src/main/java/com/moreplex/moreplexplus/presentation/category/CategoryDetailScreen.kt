@@ -6,6 +6,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -14,12 +16,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.moreplex.moreplexplus.presentation.components.ThreeDotsLoader
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.moreplex.moreplexplus.domain.model.Movie
+import com.moreplex.moreplexplus.core.i18n.tr
 import com.moreplex.moreplexplus.presentation.components.MovieDetailBottomSheet
 import com.moreplex.moreplexplus.presentation.home.components.MovieCard
 import com.moreplex.moreplexplus.presentation.home.components.MovieCardSkeleton
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CategoryDetailScreen(
     categorySlug: String,
@@ -37,29 +42,51 @@ fun CategoryDetailScreen(
         viewModel.init(categorySlug, categoryName)
     }
 
-    // Detect when user scrolls near the bottom to load more
-    LaunchedEffect(gridState) {
-        snapshotFlow { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
-            .collect { lastVisibleIndex ->
-                if (lastVisibleIndex != null && lastVisibleIndex >= uiState.movies.size - 4) {
-                    viewModel.loadMoreMovies()
-                }
-            }
+    val shouldLoadMore by remember {
+        derivedStateOf {
+            val lastVisible = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            val count = uiState.movies.size
+            count > 0 && lastVisible >= count - 4
+        }
+    }
+    LaunchedEffect(shouldLoadMore) {
+        if (shouldLoadMore) viewModel.loadMoreMovies()
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black)
-    ) {
-        // Category Title
-        Text(
-            text = categoryName,
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color.White,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp)
-        )
+    Scaffold(
+        topBar = {
+            CenterAlignedTopAppBar(
+                title = {
+                    Text(
+                        text = categoryName,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 20.sp
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBackClick) {
+                        Icon(
+                            imageVector = Icons.Default.ArrowBack,
+                            contentDescription = "Back",
+                            tint = Color.White
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                    containerColor = Color.Black
+                ),
+                windowInsets = WindowInsets(0, 0, 0, 0)
+            )
+        },
+        containerColor = Color.Black
+    ) { paddingValues ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .background(Color.Black)
+        ) {
         
         when {
             uiState.isLoading -> {
@@ -94,10 +121,11 @@ fun CategoryDetailScreen(
                         Button(
                             onClick = { viewModel.retry() },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFFE50914)
+                                containerColor = Color(0xFFE50914),
+                                contentColor = Color.White
                             )
                         ) {
-                            Text("Retry")
+                            Text(tr("retry"), color = androidx.compose.ui.graphics.Color.White)
                         }
                     }
                 }
@@ -133,7 +161,6 @@ fun CategoryDetailScreen(
                             )
                         }
 
-                        // Loading indicator at bottom
                         if (uiState.isLoadingMore) {
                             item {
                                 Box(
@@ -142,9 +169,9 @@ fun CategoryDetailScreen(
                                         .padding(16.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(32.dp),
-                                        color = Color(0xFFE50914)
+                                    ThreeDotsLoader(
+                                        dotSize = 10.dp,
+                                        dotColor = Color(0xFFE50914)
                                     )
                                 }
                             }
@@ -152,6 +179,7 @@ fun CategoryDetailScreen(
                     }
                 }
             }
+        }
     }
     
     // Movie Detail Bottom Sheet

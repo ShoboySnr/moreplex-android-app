@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,10 +50,26 @@ fun NavGraph(
         }
         
         composable(Screen.Login.route) {
-            LoginScreen(
+            val viewModel: com.moreplex.moreplexplus.presentation.auth.login.LoginViewModel = hiltViewModel()
+            val state = viewModel.state.collectAsState()
+            
+            com.moreplex.moreplexplus.presentation.auth.login.LoginScreenNew(
+                viewModel = viewModel,
                 onLoginSuccess = {
-                    navController.navigate(Screen.BrowseProfiles.route) {
-                        popUpTo(Screen.Welcome.route) { inclusive = true }
+                    // Check subscription status like moreplex-frontend
+                    val user = state.value.user
+                    val hasActiveSubscription = user?.subscription?.isActive == true
+                    
+                    if (hasActiveSubscription) {
+                        // Has active subscription, go to profiles
+                        navController.navigate(Screen.BrowseProfiles.route) {
+                            popUpTo(Screen.Welcome.route) { inclusive = true }
+                        }
+                    } else {
+                        // No active subscription, redirect to select plan
+                        navController.navigate(Screen.SelectPlan.route) {
+                            popUpTo(Screen.Welcome.route) { inclusive = true }
+                        }
                     }
                 },
                 onNavigateToRegister = {
@@ -68,9 +85,19 @@ fun NavGraph(
         }
         
         composable(Screen.Register.route) {
-            RegisterScreen(
+            val viewModel: com.moreplex.moreplexplus.presentation.auth.register.RegisterViewModel = hiltViewModel()
+            val state = viewModel.uiState.collectAsState()
+            
+            com.moreplex.moreplexplus.presentation.auth.register.RegisterScreenNew(
+                viewModel = viewModel,
                 onRegisterSuccess = {
-                    navController.navigate(Screen.BrowseProfiles.route) {
+                    // After registration, prompt email verification
+                    navController.navigate(Screen.VerifyEmail.createRoute()) {
+                        popUpTo(Screen.Register.route) { inclusive = false }
+                    }
+                },
+                onNavigateToSelectPlan = {
+                    navController.navigate(Screen.SelectPlan.route) {
                         popUpTo(Screen.Welcome.route) { inclusive = true }
                     }
                 },
@@ -85,6 +112,36 @@ fun NavGraph(
             )
         }
         
+        composable(
+            route = Screen.VerifyEmail.route,
+            arguments = listOf(
+                navArgument("email") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = ""
+                }
+            )
+        ) { backStackEntry ->
+            val emailArg = java.net.URLDecoder.decode(
+                backStackEntry.arguments?.getString("email") ?: "", "UTF-8"
+            )
+            com.moreplex.moreplexplus.presentation.auth.verifyemail.VerifyEmailScreen(
+                prefillEmail = emailArg,
+                onVerified = { hasSubscription ->
+                    if (hasSubscription) {
+                        navController.navigate(Screen.BrowseProfiles.route) {
+                            popUpTo(Screen.Welcome.route) { inclusive = true }
+                        }
+                    } else {
+                        navController.navigate(Screen.SelectPlan.route) {
+                            popUpTo(Screen.Welcome.route) { inclusive = true }
+                        }
+                    }
+                },
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
         composable(Screen.ForgotPassword.route) {
             ForgotPasswordScreen(
                 onNavigateToLogin = {
@@ -94,6 +151,83 @@ fun NavGraph(
                 },
                 onNavigateBack = {
                     navController.popBackStack()
+                }
+            )
+        }
+        
+        composable(Screen.SelectPlan.route) {
+            com.moreplex.moreplexplus.presentation.selectplan.SelectPlanScreen(
+                onPlanSelected = { paymentUrl ->
+                    navController.navigate(Screen.PaymentWebView.createRoute(paymentUrl))
+                },
+                onOPaySuccess = { paymentRef ->
+                    // OPay SDK handled checkout natively — go straight to verification
+                    navController.navigate(Screen.PaymentVerification.createRoute(paymentRef)) {
+                        popUpTo(Screen.SelectPlan.route) { inclusive = true }
+                    }
+                },
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onLogout = {
+                    navController.navigate(Screen.Login.route) {
+                        popUpTo(Screen.Home.route) { inclusive = true }
+                    }
+                },
+                onNavigateToBrowseProfiles = {
+                    navController.navigate(Screen.BrowseProfiles.route) {
+                        popUpTo(Screen.SelectPlan.route) { inclusive = true }
+                    }
+                }
+            )
+        }
+        
+        composable(
+            route = Screen.PaymentWebView.route,
+            arguments = listOf(
+                navArgument("paymentUrl") { type = NavType.StringType }
+            )
+        ) { backStackEntry ->
+            val paymentUrl = backStackEntry.arguments?.getString("paymentUrl") ?: ""
+            val decodedUrl = java.net.URLDecoder.decode(paymentUrl, "UTF-8")
+            
+            com.moreplex.moreplexplus.presentation.payment.PaymentWebViewScreen(
+                paymentUrl = decodedUrl,
+                onPaymentSuccess = { reference ->
+                    navController.navigate(Screen.PaymentVerification.createRoute(reference)) {
+                        popUpTo(Screen.SelectPlan.route) { inclusive = true }
+                    }
+                },
+                onPaymentCancelled = {
+                    navController.popBackStack()
+                },
+                onBackClick = {
+                    navController.popBackStack()
+                }
+            )
+        }
+        
+        composable(
+            route = Screen.PaymentVerification.route,
+            arguments = listOf(
+                navArgument("reference") { type = NavType.StringType }
+            )
+        ) { backStackEntry ->
+            val reference = backStackEntry.arguments?.getString("reference") ?: ""
+            
+            com.moreplex.moreplexplus.presentation.payment.PaymentVerificationScreen(
+                paymentReference = reference,
+                onVerificationComplete = {
+                },
+                onBackToHome = {
+                    navController.navigate(Screen.BrowseProfiles.route) {
+                        popUpTo(Screen.Welcome.route) { inclusive = true }
+                    }
+                },
+                onLogout = {
+                    navController.navigate(Screen.Login.route) {
+                        popUpTo(Screen.Home.route) { inclusive = true }
+                    }
                 }
             )
         }
@@ -111,22 +245,33 @@ fun NavGraph(
                     }
                 },
                 onAddProfile = {
-                    navController.navigate(Screen.ManageProfile.route)
+                    navController.navigate(Screen.ManageProfile.createRoute())
                 },
                 onEditProfile = { profile ->
-                    navController.navigate(Screen.ManageProfile.route)
+                    navController.navigate(Screen.ManageProfile.createRoute(profile.id))
                 }
             )
         }
         
-        composable(Screen.ManageProfile.route) {
+        composable(
+            route = Screen.ManageProfile.route,
+            arguments = listOf(
+                navArgument("profileId") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
+            )
+        ) { backStackEntry ->
+            val profileIdString = backStackEntry.arguments?.getString("profileId")
+            val profileId = profileIdString?.toIntOrNull()
+            
             ManageProfileScreen(
-                profile = null,
-                onSave = { profileName, language ->
-                    // TODO: Call API to create/update profile
+                profileId = profileId,
+                onSuccess = {
+                    // Reload profiles and navigate back
                     navController.popBackStack()
                 },
-                onDelete = null,
                 onNavigateBack = {
                     navController.popBackStack()
                 }
@@ -175,27 +320,109 @@ fun NavGraph(
             val slug = backStackEntry.arguments?.getString("slug") ?: ""
             com.moreplex.moreplexplus.presentation.moviedetail.MovieDetailScreen(
                 movieSlug = slug,
-                onBackClick = {
-                    navController.popBackStack()
+                onBackClick = { navController.popBackStack() },
+                onNavigateToPlayer = { playerArg ->
+                    if (playerArg.startsWith("episode_")) {
+                        val episodeId = playerArg.removePrefix("episode_").toIntOrNull()
+                        if (episodeId != null) {
+                            navController.navigate(Screen.MoviePlayer.createEpisodeRoute(episodeId))
+                        }
+                    } else {
+                        navController.navigate(Screen.MoviePlayer.createRoute(playerArg))
+                    }
                 },
-                onNavigateToPlayer = { movieSlug ->
-                    navController.popBackStack()
+                onMovieClick = { movie ->
+                    navController.navigate(Screen.MovieDetail.createRoute(movie.slug))
+                },
+                onNavigateToBrowseProfiles = {
+                    navController.navigate(Screen.BrowseProfiles.route)
+                },
+                onNavigateToNotifications = {
+                    navController.navigate(Screen.NotificationsMain.route)
                 }
             )
         }
         
-        // Movie Player
+        // Category Detail (See More)
         composable(
-            route = Screen.MoviePlayer.route,
+            route = Screen.CategoryDetail.route,
             arguments = listOf(
-                navArgument("slug") { type = NavType.StringType }
+                navArgument("slug") { type = NavType.StringType },
+                navArgument("name") { type = NavType.StringType }
             )
         ) { backStackEntry ->
             val slug = backStackEntry.arguments?.getString("slug") ?: ""
-            com.moreplex.moreplexplus.presentation.player.MoviePlayerScreen(
-                movieSlug = slug,
+            val name = backStackEntry.arguments?.getString("name") ?: ""
+            CategoryDetailScreen(
+                categorySlug = slug,
+                categoryName = name,
                 onBackClick = {
                     navController.popBackStack()
+                },
+                onNavigateToPlayer = { movieSlug ->
+                    navController.navigate(Screen.MoviePlayer.createRoute(movieSlug))
+                }
+            )
+        }
+        
+        // All Movies
+        composable(Screen.AllMovies.route) {
+            com.moreplex.moreplexplus.presentation.movies.AllMoviesScreen(
+                onBackClick = { navController.popBackStack() },
+                onNavigateToPlayer = { slug ->
+                    navController.navigate(Screen.MoviePlayer.createRoute(slug))
+                },
+                onMovieDetailClick = { slug ->
+                    navController.navigate(Screen.MovieDetail.createRoute(slug))
+                }
+            )
+        }
+
+        // Genre Detail
+        composable(
+            route = Screen.GenreDetail.route,
+            arguments = listOf(
+                navArgument("genreId") { type = NavType.StringType },
+                navArgument("name") { type = NavType.StringType }
+            )
+        ) { backStackEntry ->
+            val genreId = backStackEntry.arguments?.getString("genreId") ?: ""
+            val name = java.net.URLDecoder.decode(
+                backStackEntry.arguments?.getString("name") ?: "", "UTF-8"
+            )
+            com.moreplex.moreplexplus.presentation.genre.GenreDetailScreen(
+                genreId = genreId,
+                genreName = name,
+                onBackClick = { navController.popBackStack() },
+                onNavigateToPlayer = { slug ->
+                    navController.navigate(Screen.MoviePlayer.createRoute(slug))
+                }
+            )
+        }
+
+        // Movie Player (also handles episode playback via episodeId)
+        composable(
+            route = Screen.MoviePlayer.route,
+            arguments = listOf(
+                navArgument("slug") { type = NavType.StringType },
+                navArgument("episodeId") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
+            )
+        ) { backStackEntry ->
+            val slug = backStackEntry.arguments?.getString("slug") ?: ""
+            val episodeIdStr = backStackEntry.arguments?.getString("episodeId")
+            val episodeId = episodeIdStr?.toIntOrNull()
+            com.moreplex.moreplexplus.presentation.player.MoviePlayerScreen(
+                movieSlug = slug,
+                episodeId = episodeId,
+                onBackClick = { navController.popBackStack() },
+                onNavigateToMovie = { nextSlug ->
+                    navController.navigate(Screen.MoviePlayer.createRoute(nextSlug)) {
+                        popUpTo(Screen.MoviePlayer.route) { inclusive = true }
+                    }
                 }
             )
         }
@@ -217,20 +444,31 @@ fun NavGraph(
         }
         
         // More menu screens
-        composable(Screen.MyList.route) {
-            com.moreplex.moreplexplus.presentation.more.MyListScreen(
-                onBackClick = { navController.popBackStack() }
-            )
-        }
         
         composable(Screen.Subscriptions.route) {
             com.moreplex.moreplexplus.presentation.more.SubscriptionsScreen(
                 onBackClick = { navController.popBackStack() }
             )
         }
+
+        composable(Screen.MyList.route) {
+            com.moreplex.moreplexplus.presentation.more.MyListScreen(
+                onBackClick = { navController.popBackStack() },
+                onMovieClick = { movie ->
+                    navController.navigate(Screen.MovieDetail.createRoute(movie.slug))
+                }
+            )
+        }
         
         composable(Screen.AccountSettings.route) {
             com.moreplex.moreplexplus.presentation.more.AccountSettingsScreen(
+                onBackClick = { navController.popBackStack() },
+                onNavigateToSetting = { route -> navController.navigate(route) }
+            )
+        }
+
+        composable(Screen.Language.route) {
+            com.moreplex.moreplexplus.presentation.more.LanguageScreen(
                 onBackClick = { navController.popBackStack() }
             )
         }
@@ -270,6 +508,14 @@ fun NavGraph(
         
         composable(Screen.Security.route) {
             com.moreplex.moreplexplus.presentation.more.SecurityScreen(
+                onBackClick = { navController.popBackStack() },
+                onNavigateToResetPassword = { navController.navigate(Screen.ResetPassword.route) },
+                onNavigateToDevices = { navController.navigate(Screen.Devices.route) }
+            )
+        }
+
+        composable(Screen.Devices.route) {
+            com.moreplex.moreplexplus.presentation.more.DevicesScreen(
                 onBackClick = { navController.popBackStack() }
             )
         }
@@ -281,8 +527,55 @@ fun NavGraph(
         }
         
         composable(Screen.MyProfile.route) {
+            com.moreplex.moreplexplus.presentation.more.MyProfileScreen(
+                onBackClick = { navController.popBackStack() },
+                onNavigateToSetting = { route -> navController.navigate(route) }
+            )
+        }
+
+        composable(Screen.PersonalInformation.route) {
             com.moreplex.moreplexplus.presentation.more.PersonalInformationScreen(
                 onBackClick = { navController.popBackStack() }
+            )
+        }
+
+        composable(Screen.Downloads.route) {
+            com.moreplex.moreplexplus.presentation.downloads.DownloadsScreen(
+                onPlayOffline = { url, title ->
+                    navController.navigate(Screen.OfflineMoviePlayer.createRoute(url, title))
+                }
+            )
+        }
+
+        // Offline / "Play Offline" — folder-based encrypted local movies (mirrors the frontend).
+        composable(Screen.OfflineMovies.route) {
+            com.moreplex.moreplexplus.presentation.offline.LocalMoviesScreen(
+                onBack = { navController.popBackStack() },
+                onPlay = { navController.navigate(Screen.EncryptedOfflinePlayer.route) }
+            )
+        }
+
+        // Encrypted offline player (reads the selected movie + files from LocalMovieCache).
+        composable(Screen.EncryptedOfflinePlayer.route) {
+            com.moreplex.moreplexplus.presentation.player.offline.EncryptedOfflinePlayerScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        // Offline player — plays the resolved download/stream URL directly.
+        composable(
+            route = Screen.OfflineMoviePlayer.route,
+            arguments = listOf(
+                navArgument("url") { type = NavType.StringType },
+                navArgument("title") { type = NavType.StringType }
+            )
+        ) { backStackEntry ->
+            val url = java.net.URLDecoder.decode(backStackEntry.arguments?.getString("url") ?: "", "UTF-8")
+            val title = java.net.URLDecoder.decode(backStackEntry.arguments?.getString("title") ?: "", "UTF-8")
+            com.moreplex.moreplexplus.presentation.player.OfflineMoviePlayerScreen(
+                url = url,
+                title = title,
+                onBack = { navController.popBackStack() }
             )
         }
     }

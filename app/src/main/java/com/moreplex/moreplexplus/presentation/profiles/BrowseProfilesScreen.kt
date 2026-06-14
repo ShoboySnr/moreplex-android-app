@@ -21,13 +21,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.moreplex.moreplexplus.presentation.components.ThreeDotsLoader
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
+import com.moreplex.moreplexplus.core.i18n.tr
+import coil.request.CachePolicy
 import coil.request.ImageRequest
 import com.moreplex.moreplexplus.data.local.preferences.PreferencesManager
 import com.moreplex.moreplexplus.domain.model.Profile
@@ -44,7 +50,20 @@ fun BrowseProfilesScreen(
     var showEditIcons by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val state by viewModel.state.collectAsState()
-    
+
+    // Reload profiles whenever this screen returns to the foreground (e.g. coming back
+    // from Edit Profile) so an updated profile picture reflects immediately.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.loadProfiles()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -71,44 +90,45 @@ fun BrowseProfilesScreen(
             verticalArrangement = Arrangement.Center
         ) {
             Text(
-                text = "Who's watching?",
-                fontSize = 36.sp,
+                text = tr("profiles_who_title"),
+                fontSize = 32.sp,
+                lineHeight = 40.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
                 textAlign = TextAlign.Center
             )
-            
+
             Spacer(modifier = Modifier.height(8.dp))
-            
+
             Text(
-                text = "Tailor your experience",
-                fontSize = 16.sp,
-                color = Color.White,
+                text = tr("profiles_who_subtitle"),
+                fontSize = 15.sp,
+                color = Color.Gray,
                 textAlign = TextAlign.Center
             )
             
-            Spacer(modifier = Modifier.height(48.dp))
-            
+            Spacer(modifier = Modifier.height(32.dp))
+
             if (state.isLoading) {
-                CircularProgressIndicator(
-                    color = Color(0xFFE50914),
-                    modifier = Modifier.size(48.dp)
+                ThreeDotsLoader(
+                    dotSize = 7.dp,
+                    dotColor = Color(0xFFE50914)
                 )
             } else if (state.error != null) {
                 Text(
-                    text = state.error ?: "An error occurred",
+                    text = state.error ?: tr("an_error_occurred"),
                     color = Color.Red,
                     fontSize = 16.sp,
                     textAlign = TextAlign.Center
                 )
             } else {
+                // Narrow width + tighter spacing so avatars pack closely instead of spreading.
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
-                    horizontalArrangement = Arrangement.spacedBy(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                     modifier = Modifier
-                        .widthIn(max = 400.dp)
-                        .padding(horizontal = 16.dp)
+                        .widthIn(max = 260.dp)
                 ) {
                     items(state.profiles) { profile ->
                     ProfileItem(
@@ -118,11 +138,10 @@ fun BrowseProfilesScreen(
                             if (showEditIcons) {
                                 onEditProfile(profile)
                             } else {
-                                scope.launch {
-                                    preferencesManager.saveProfileId(profile.id.toString())
-                                    preferencesManager.saveProfileName(profile.name)
+                                // Enforce concurrent-device limit before activating the profile
+                                viewModel.selectProfile(profile) {
+                                    onProfileSelected(profile)
                                 }
-                                onProfileSelected(profile)
                             }
                         }
                         )
@@ -137,8 +156,8 @@ fun BrowseProfilesScreen(
                     }
                 }
                 
-                Spacer(modifier = Modifier.height(48.dp))
-                
+                Spacer(modifier = Modifier.height(32.dp))
+
                 Button(
                     onClick = { showEditIcons = !showEditIcons },
                     modifier = Modifier
@@ -151,13 +170,29 @@ fun BrowseProfilesScreen(
                     shape = RoundedCornerShape(4.dp)
                 ) {
                     Text(
-                        text = if (showEditIcons) "Done" else "Manage Profiles",
+                        text = if (showEditIcons) tr("done") else tr("manage_profiles"),
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Medium,
                         color = Color.White
                     )
                 }
             }
+        }
+
+        // Concurrent device limit reached
+        if (state.deviceLimitError != null) {
+            AlertDialog(
+                onDismissRequest = { viewModel.clearDeviceLimitError() },
+                title = { Text(tr("device_limit_reached"), color = Color.White) },
+                text = { Text(state.deviceLimitError ?: "", color = Color.Gray) },
+                containerColor = Color(0xFF1A1A1A),
+                confirmButton = {
+                    TextButton(
+                        onClick = { viewModel.clearDeviceLimitError() },
+                        colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFE50914))
+                    ) { Text(tr("ok")) }
+                }
+            )
         }
     }
 }
@@ -172,47 +207,40 @@ fun ProfileItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .clickable(onClick = onClick)
-            .padding(8.dp)
+            .padding(4.dp)
     ) {
         Box(
-            modifier = Modifier.size(120.dp)
+            modifier = Modifier.size(90.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(120.dp)
+                    .size(90.dp)
                     .clip(CircleShape)
                     .background(Color(0xFF808080))
                     .border(2.dp, Color.White.copy(alpha = 0.3f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                if (!profile.picture.isNullOrEmpty()) {
-                    AsyncImage(
-                        model = ImageRequest.Builder(LocalContext.current)
-                            .data(profile.picture)
-                            .crossfade(true)
-                            .error(android.R.drawable.ic_menu_report_image)
-                            .build(),
-                        contentDescription = profile.name,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop,
-                        onError = {
-                            // If image fails to load, show first letter instead
-                        }
-                    )
-                } else {
-                    Text(
-                        text = profile.name.first().toString().uppercase(),
-                        fontSize = 48.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                }
+                AsyncImage(
+                    model = ImageRequest.Builder(LocalContext.current)
+                        .data(profile.picture?.takeIf { it.isNotEmpty() })
+                        .crossfade(true)
+                        // Always fetch fresh so an updated picture reflects immediately
+                        .memoryCachePolicy(CachePolicy.DISABLED)
+                        .diskCachePolicy(CachePolicy.DISABLED)
+                        .placeholder(com.moreplex.moreplexplus.R.drawable.default_user)
+                        .error(com.moreplex.moreplexplus.R.drawable.default_user)
+                        .fallback(com.moreplex.moreplexplus.R.drawable.default_user)
+                        .build(),
+                    contentDescription = profile.name,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
             }
             
             if (showEditIcon) {
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(28.dp)
                         .align(Alignment.BottomEnd)
                         .clip(CircleShape)
                         .background(Color(0xFF3A3939))
@@ -221,9 +249,9 @@ fun ProfileItem(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Edit,
-                        contentDescription = "Edit",
+                        contentDescription = tr("edit"),
                         tint = Color.White,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(15.dp)
                     )
                 }
             }
@@ -233,7 +261,7 @@ fun ProfileItem(
         
         Text(
             text = profile.name,
-            fontSize = 16.sp,
+            fontSize = 14.sp,
             color = Color.White,
             textAlign = TextAlign.Center
         )
@@ -248,11 +276,11 @@ fun AddProfileItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .clickable(onClick = onClick)
-            .padding(8.dp)
+            .padding(4.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(120.dp)
+                .size(90.dp)
                 .clip(CircleShape)
                 .background(Color(0xFF3A3939))
                 .border(2.dp, Color.White.copy(alpha = 0.3f), CircleShape),
@@ -260,17 +288,17 @@ fun AddProfileItem(
         ) {
             Icon(
                 imageVector = Icons.Default.Add,
-                contentDescription = "Add Profile",
+                contentDescription = tr("add_profile"),
                 tint = Color.White,
-                modifier = Modifier.size(48.dp)
+                modifier = Modifier.size(36.dp)
             )
         }
         
         Spacer(modifier = Modifier.height(12.dp))
         
         Text(
-            text = "Add Profile",
-            fontSize = 16.sp,
+            text = tr("add_profile"),
+            fontSize = 14.sp,
             color = Color.White,
             textAlign = TextAlign.Center
         )

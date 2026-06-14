@@ -14,8 +14,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.moreplex.moreplexplus.presentation.components.ThreeDotsLoader
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.moreplex.moreplexplus.ui.theme.PoppinsFontFamily
+import com.moreplex.moreplexplus.core.i18n.tr
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,10 +80,14 @@ fun DecodersScreen(
         ) {
             when {
                 uiState.isLoading -> {
-                    CircularProgressIndicator(
-                        modifier = Modifier.align(Alignment.Center),
-                        color = Color(0xFFE50914)
-                    )
+                    Box(
+                        modifier = Modifier.align(Alignment.Center)
+                    ) {
+                        ThreeDotsLoader(
+                            dotSize = 12.dp,
+                            dotColor = Color(0xFFE50914)
+                        )
+                    }
                 }
                 uiState.error != null -> {
                     Column(
@@ -101,7 +107,7 @@ fun DecodersScreen(
                                 containerColor = Color(0xFFE50914)
                             )
                         ) {
-                            Text("Retry")
+                            Text(tr("retry"), color = androidx.compose.ui.graphics.Color.White)
                         }
                     }
                 }

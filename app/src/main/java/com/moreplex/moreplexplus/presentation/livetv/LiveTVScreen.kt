@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
+import com.moreplex.moreplexplus.core.i18n.tr
 import com.moreplex.moreplexplus.domain.model.LiveChannel
 import com.moreplex.moreplexplus.presentation.home.components.MovieSectionSkeleton
 
@@ -60,6 +61,7 @@ val countries = listOf(
 
 @Composable
 fun LiveTVScreen(
+    onBackClick: () -> Unit = {},
     onChannelClick: (LiveChannel) -> Unit = {},
     viewModel: LiveTVViewModel = hiltViewModel()
 ) {
@@ -72,6 +74,7 @@ fun LiveTVScreen(
     ) {
         // Header with category filter
         LiveTVHeader(
+            onBackClick = onBackClick,
             categories = uiState.categories,
             selectedCategory = uiState.selectedCategory,
             onCategorySelected = { category ->
@@ -98,14 +101,13 @@ fun LiveTVScreen(
                 EmptyState()
             }
             else -> {
-                // Channel list
+                // Channel list (infinite scroll)
                 ChannelList(
                     channels = uiState.channels,
                     selectedChannel = uiState.selectedChannel,
                     onChannelClick = onChannelClick,
-                    pagination = uiState.pagination,
-                    currentPage = uiState.currentPage,
-                    onPageChange = { page -> viewModel.loadPage(page) }
+                    isLoadingMore = uiState.isLoadingMore,
+                    onLoadMore = { viewModel.loadMoreChannels() }
                 )
             }
         }
@@ -115,6 +117,7 @@ fun LiveTVScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LiveTVHeader(
+    onBackClick: () -> Unit = {},
     categories: List<com.moreplex.moreplexplus.domain.model.LiveChannelCategory>,
     selectedCategory: String?,
     onCategorySelected: (String?) -> Unit,
@@ -124,15 +127,29 @@ fun LiveTVHeader(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(WindowInsets.statusBars.asPaddingValues())
             .background(Color(0xFF1A1A1A))
             .padding(16.dp)
     ) {
-        Text(
-            text = "Live TV",
-            fontSize = 28.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color.White
-        )
+        // Title with back button
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBackClick) {
+                Icon(
+                    imageVector = Icons.Default.ArrowBack,
+                    contentDescription = "Back",
+                    tint = Color.White
+                )
+            }
+            Text(
+                text = tr("live_tv"),
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.White
+            )
+        }
         
         Spacer(modifier = Modifier.height(16.dp))
         
@@ -141,7 +158,7 @@ fun LiveTVHeader(
             value = searchQuery,
             onValueChange = onSearchQueryChange,
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("Search channels...", color = Color.Gray, fontSize = 14.sp) },
+            placeholder = { Text(tr("search_channels"), color = Color.Gray, fontSize = 14.sp) },
             leadingIcon = {
                 Icon(
                     imageVector = Icons.Default.Search,
@@ -205,7 +222,7 @@ fun LiveTVHeader(
                     modifier = Modifier.background(Color.Black)
                 ) {
                     DropdownMenuItem(
-                        text = { Text("All Categories", color = Color.White) },
+                        text = { Text(tr("all_categories"), color = Color.White) },
                         onClick = {
                             onCategorySelected(null)
                             categoryExpanded = false
@@ -264,7 +281,7 @@ fun LiveTVHeader(
                     modifier = Modifier.background(Color.Black)
                 ) {
                     DropdownMenuItem(
-                        text = { Text("All Countries", color = Color.White) },
+                        text = { Text(tr("LiveTV.all_countries"), color = Color.White) },
                         onClick = {
                             selectedCountry = null
                             countryExpanded = false
@@ -298,31 +315,44 @@ fun ChannelList(
     channels: List<LiveChannel>,
     selectedChannel: LiveChannel?,
     onChannelClick: (LiveChannel) -> Unit,
-    pagination: com.moreplex.moreplexplus.domain.model.ChannelPagination?,
-    currentPage: Int,
-    onPageChange: (Int) -> Unit
+    isLoadingMore: Boolean,
+    onLoadMore: () -> Unit
 ) {
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+
+    // Trigger loading the next page as the user nears the end of the list
+    LaunchedEffect(listState) {
+        androidx.compose.runtime.snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
+            .collect { lastVisible ->
+                if (lastVisible != null && lastVisible >= channels.size - 3) {
+                    onLoadMore()
+                }
+            }
+    }
+
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        items(channels) { channel ->
+        items(channels, key = { it.id }) { channel ->
             ChannelCard(
                 channel = channel,
                 isSelected = channel.id == selectedChannel?.id,
                 onClick = { onChannelClick(channel) }
             )
         }
-        
-        // Pagination
-        if (pagination != null && pagination.lastPage > 1) {
+        if (isLoadingMore) {
             item {
-                PaginationControls(
-                    currentPage = currentPage,
-                    totalPages = pagination.lastPage,
-                    onPageChange = onPageChange
-                )
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    com.moreplex.moreplexplus.presentation.components.ThreeDotsLoader(
+                        dotSize = 8.dp, dotColor = Color(0xFFE50914)
+                    )
+                }
             }
         }
     }
@@ -393,7 +423,40 @@ fun ChannelCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 
-                if (channel.description != null) {
+                // EPG schedule: Now playing / Up next (falls back to description)
+                val nowPlaying = channel.nowPlaying
+                val upNext = channel.upNext
+                if (nowPlaying != null) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Surface(color = Color(0xFFE50914), shape = RoundedCornerShape(3.dp)) {
+                            Text(
+                                text = "NOW",
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                            )
+                        }
+                        Text(
+                            text = nowPlaying.title ?: "",
+                            fontSize = 13.sp,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (upNext != null) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Next: ${upNext.title ?: ""}",
+                            fontSize = 11.sp,
+                            color = Color.Gray,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                } else if (channel.description != null) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = channel.description,
@@ -403,7 +466,7 @@ fun ChannelCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                
+
                 // Category
                 if (channel.categoryName != null) {
                     Spacer(modifier = Modifier.height(4.dp))
@@ -456,7 +519,7 @@ fun PaginationControls(
                 disabledContentColor = Color.Gray
             )
         ) {
-            Text("Previous")
+            Text(tr("previous"))
         }
         
         Spacer(modifier = Modifier.width(16.dp))
@@ -481,7 +544,7 @@ fun PaginationControls(
                 disabledContentColor = Color.Gray
             )
         ) {
-            Text("Next")
+            Text(tr("next"))
         }
     }
 }
@@ -513,7 +576,7 @@ fun ErrorState(
                 containerColor = Color(0xFFE50914)
             )
         ) {
-            Text("Retry")
+            Text(tr("retry"), color = androidx.compose.ui.graphics.Color.White)
         }
     }
 }

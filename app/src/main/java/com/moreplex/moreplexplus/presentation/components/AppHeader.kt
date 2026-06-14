@@ -22,6 +22,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.rememberAsyncImagePainter
 import com.moreplex.moreplexplus.R
 
 data class Language(
@@ -58,17 +59,30 @@ fun AppHeader(
     onNotificationClick: () -> Unit = {},
     onLogoClick: () -> Unit = {},
     unreadCount: Int = 0,
-    modifier: Modifier = Modifier
+    showProfile: Boolean = true,
+    modifier: Modifier = Modifier,
+    languageViewModel: com.moreplex.moreplexplus.presentation.more.LanguageViewModel = androidx.hilt.navigation.compose.hiltViewModel()
 ) {
-    var selectedLanguage by remember { mutableStateOf(availableLanguages[0]) }
+    val langState by languageViewModel.uiState.collectAsState()
+    val selectedLanguage = availableLanguages.find { it.code == langState.currentLocale } ?: availableLanguages[0]
     var expanded by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    
+    // Get profile picture from preferences
+    val preferencesManager = remember {
+        com.moreplex.moreplexplus.data.local.preferences.PreferencesManager(
+            context.applicationContext as android.app.Application
+        )
+    }
+    val profilePicture by preferencesManager.profilePicture.collectAsState(initial = null)
+    val profileName by preferencesManager.profileName.collectAsState(initial = null)
     
     Row(
         modifier = modifier
             .fillMaxWidth()
             .background(Color.Black)
             .statusBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -76,8 +90,8 @@ fun AppHeader(
             painter = painterResource(id = R.drawable.moreplexplus_logo),
             contentDescription = "Moreplex App",
             modifier = Modifier
-                .height(50.dp)
-                .widthIn(min = 120.dp)
+                .height(40.dp)
+                .wrapContentWidth()
                 .clickable(onClick = onLogoClick),
             contentScale = ContentScale.Fit
         )
@@ -129,9 +143,12 @@ fun AppHeader(
                                 )
                             },
                             onClick = {
-                                selectedLanguage = language
                                 expanded = false
-                                // TODO: Implement language change functionality
+                                // Recreate the activity so content (movie titles, descriptions, etc.)
+                                // is re-fetched from the API in the newly selected language.
+                                languageViewModel.selectLanguage(language.code) {
+                                    (context as? android.app.Activity)?.recreate()
+                                }
                             },
                             modifier = Modifier.background(
                                 if (selectedLanguage.code == language.code) 
@@ -175,16 +192,33 @@ fun AppHeader(
                 }
             }
             
-            // Profile Icon
-            Icon(
-                imageVector = Icons.Default.AccountCircle,
-                contentDescription = "Profile",
-                tint = Color.White,
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onProfileClick)
-            )
+            // Profile Icon — only shown inside the Movies & Live TV (OTT) module
+            if (showProfile) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFE50914))
+                        .clickable(onClick = onProfileClick),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (!profilePicture.isNullOrBlank()) {
+                        Image(
+                            painter = rememberAsyncImagePainter(profilePicture),
+                            contentDescription = "Profile",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize().clip(CircleShape)
+                        )
+                    } else {
+                        Text(
+                            text = profileName?.firstOrNull()?.uppercase() ?: "U",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
+                }
+            }
         }
     }
 }

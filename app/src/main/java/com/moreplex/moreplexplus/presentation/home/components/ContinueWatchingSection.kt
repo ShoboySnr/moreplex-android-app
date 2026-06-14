@@ -1,5 +1,7 @@
 package com.moreplex.moreplexplus.presentation.home.components
 
+import com.moreplex.moreplexplus.core.i18n.tr
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -38,7 +40,7 @@ fun ContinueWatchingSection(
     ) {
         // Section Title
         Text(
-            text = "Continue Watching",
+            text = tr("continue_watching"),
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
             color = Color.White,
@@ -78,7 +80,6 @@ fun ContinueWatchingCard(
                 .height(112.dp)
         ) {
             // Cover Image
-            android.util.Log.d("ContinueWatchingCard", "Loading image for ${continueWatching.movie.title}: ${continueWatching.movie.coverImageUrl}")
             AsyncImage(
                 model = ImageRequest.Builder(LocalContext.current)
                     .data(continueWatching.movie.coverImageUrl)
@@ -91,7 +92,6 @@ fun ContinueWatchingCard(
                     .background(Color.DarkGray),
                 contentScale = ContentScale.Crop,
                 onError = { error ->
-                    android.util.Log.e("ContinueWatchingCard", "Image load failed for ${continueWatching.movie.title}: ${error.result.throwable.message}")
                 }
             )
 

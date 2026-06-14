@@ -16,6 +16,10 @@ interface UserRepository {
     suspend fun getNotificationSettings(): Result<NotificationSettings>
     suspend fun updateNotificationSettings(settings: Map<String, Boolean>): Result<Unit>
     
+    // Account devices (concurrent viewing)
+    suspend fun getDevices(): Result<List<Device>>
+    suspend fun signOutAllDevices(): Result<Unit>
+
     // Device Keys
     suspend fun getDeviceKeys(): Result<List<DeviceKey>>
     suspend fun generateDeviceKey(deviceName: String): Result<DeviceKey>
@@ -35,6 +39,9 @@ interface UserRepository {
     
     // Contact
     suspend fun sendContactMessage(name: String, email: String, subject: String, message: String): Result<Unit>
+
+    // Personal Info (GDPR) — returns estimated processing time on success
+    suspend fun requestPersonalInfo(): Result<String?>
     
     // Watch Progress
     suspend fun getWatchProgress(movieId: Int): Result<Long>

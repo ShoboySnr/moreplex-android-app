@@ -6,5 +6,6 @@ data class User(
     val email: String,
     val country: String?,
     val emailVerifiedAt: String?,
-    val subscription: Subscription?
+    val subscription: Subscription?,
+    val subscriptions: List<Subscription>? = null  // All user subscriptions (sub_data from backend)
 )

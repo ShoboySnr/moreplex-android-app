@@ -2,6 +2,8 @@ package com.moreplex.moreplexplus.presentation.player
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.moreplex.moreplexplus.core.util.EpisodeCache
+import com.moreplex.moreplexplus.domain.model.Episode
 import com.moreplex.moreplexplus.domain.model.Movie
 import com.moreplex.moreplexplus.domain.repository.MovieRepository
 import com.moreplex.moreplexplus.domain.repository.UserRepository
@@ -15,7 +17,8 @@ import javax.inject.Inject
 data class MoviePlayerUiState(
     val isLoading: Boolean = false,
     val movie: Movie? = null,
-    val watchProgress: Long = 0L, // in seconds
+    val episode: Episode? = null,
+    val watchProgress: Long = 0L,
     val error: String? = null,
     val isPlaying: Boolean = false,
     val currentPosition: Long = 0L,
@@ -26,32 +29,62 @@ data class MoviePlayerUiState(
     val playbackSpeed: Float = 1.0f,
     val volume: Float = 1.0f,
     val isMuted: Boolean = false,
-    val showControls: Boolean = true
-)
+    val showControls: Boolean = true,
+    // Up Next
+    val showUpNext: Boolean = false,
+    val nextMovie: Movie? = null
+) {
+    // Unified video URL: episode takes priority over movie
+    val videoUrl: String? get() = episode?.videoUrl ?: movie?.videoUrl
+    // Display title for the player overlay
+    val displayTitle: String get() = episode?.let {
+        "${it.displayTitle}"
+    } ?: movie?.title ?: ""
+}
 
 @HiltViewModel
 class MoviePlayerViewModel @Inject constructor(
     private val movieRepository: MovieRepository,
-    private val userRepository: UserRepository
+    private val userRepository: UserRepository,
+    private val episodeCache: EpisodeCache,
+    private val preferencesManager: com.moreplex.moreplexplus.data.local.preferences.PreferencesManager
 ) : ViewModel() {
-    
+
     private val _uiState = MutableStateFlow(MoviePlayerUiState())
     val uiState: StateFlow<MoviePlayerUiState> = _uiState.asStateFlow()
+
+    // User email for the anti-piracy watermark (matches the frontend).
+    private val _userEmail = MutableStateFlow<String?>(null)
+    val userEmail: StateFlow<String?> = _userEmail.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            _userEmail.value = preferencesManager.userEmail.first()
+        }
+    }
     
     private var progressTrackingJob: Job? = null
     private var lastSavedProgress: Long = 0L
-    
+    private var loadedKey: String? = null
+
     fun loadMovie(slug: String) {
+        // Guard against duplicate loads of the same movie (avoids repeat API calls)
+        if (loadedKey == "movie:$slug" && _uiState.value.movie != null) return
+        loadedKey = "movie:$slug"
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
-            
             movieRepository.getMovieBySlug(slug).fold(
                 onSuccess = { movie ->
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        movie = movie
-                    )
-                    loadWatchProgress(movie.id)
+                    if (movie.videoUrl.isNullOrBlank()) {
+                        _uiState.value = _uiState.value.copy(
+                            isLoading = false,
+                            error = "Video not available for this movie"
+                        )
+                    } else {
+                        _uiState.value = _uiState.value.copy(isLoading = false, movie = movie)
+                        loadWatchProgress(movie.id)
+                        loadRelatedMovies(movie.slug)
+                    }
                 },
                 onFailure = { error ->
                     _uiState.value = _uiState.value.copy(
@@ -61,6 +94,51 @@ class MoviePlayerViewModel @Inject constructor(
                 }
             )
         }
+    }
+
+    private fun loadRelatedMovies(slug: String) {
+        viewModelScope.launch {
+            movieRepository.getRelatedMovies(slug).fold(
+                onSuccess = { movies ->
+                    val next = movies.firstOrNull()
+                    if (next != null) {
+                        _uiState.value = _uiState.value.copy(nextMovie = next)
+                    }
+                },
+                onFailure = { }
+            )
+        }
+    }
+
+    fun onVideoEnded() {
+        val next = _uiState.value.nextMovie ?: return
+        _uiState.value = _uiState.value.copy(showUpNext = true, nextMovie = next)
+    }
+
+    fun dismissUpNext() {
+        _uiState.value = _uiState.value.copy(showUpNext = false)
+    }
+
+    fun loadEpisode(episodeId: Int) {
+        if (loadedKey == "episode:$episodeId" && _uiState.value.episode != null) return
+        loadedKey = "episode:$episodeId"
+        val episode = episodeCache.get(episodeId)
+        if (episode == null) {
+            _uiState.value = _uiState.value.copy(
+                isLoading = false,
+                error = "Episode not found. Please go back and try again."
+            )
+            return
+        }
+        if (episode.videoUrl.isNullOrBlank()) {
+            _uiState.value = _uiState.value.copy(
+                isLoading = false,
+                error = "Video not available for this episode"
+            )
+            return
+        }
+        _uiState.value = _uiState.value.copy(isLoading = false, episode = episode)
+        loadWatchProgress(episode.id)
     }
     
     private fun loadWatchProgress(movieId: Int) {

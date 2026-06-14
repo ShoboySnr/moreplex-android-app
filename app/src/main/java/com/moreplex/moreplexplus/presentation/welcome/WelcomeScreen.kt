@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.moreplex.moreplexplus.core.i18n.tr
 
 @Composable
 fun WelcomeScreen(
@@ -59,8 +60,8 @@ fun WelcomeScreen(
                 painter = painterResource(id = com.moreplex.moreplexplus.R.drawable.moreplexplus_logo),
                 contentDescription = "Moreplex+ Logo",
                 modifier = Modifier
-                    .height(80.dp)
-                    .fillMaxWidth(0.8f),
+                    .height(60.dp)
+                    .fillMaxWidth(0.6f),
                 contentScale = ContentScale.Fit
             )
             
@@ -88,7 +89,7 @@ fun WelcomeScreen(
                 shape = RoundedCornerShape(4.dp)
             ) {
                 Text(
-                    "Login",
+                    tr("login"),
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Medium
                 )
@@ -111,7 +112,7 @@ fun WelcomeScreen(
                 shape = RoundedCornerShape(4.dp)
             ) {
                 Text(
-                    "Create an Account",
+                    tr("create_account"),
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Medium
                 )

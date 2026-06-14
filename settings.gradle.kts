@@ -16,6 +16,9 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // Local AARs (e.g. the OPay Cashier SDK) — needed so AGP merges their
+        // manifest + resources, not just the classes (which `files(...)` alone does).
+        flatDir { dirs("app/libs") }
     }
 }
 

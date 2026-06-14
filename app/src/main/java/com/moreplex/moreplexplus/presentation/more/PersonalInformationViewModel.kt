@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.moreplex.moreplexplus.data.local.preferences.PreferencesManager
 import com.moreplex.moreplexplus.domain.model.Profile
 import com.moreplex.moreplexplus.domain.repository.ProfileRepository
+import com.moreplex.moreplexplus.domain.repository.UserRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -15,12 +16,17 @@ data class PersonalInformationUiState(
     val profiles: List<Profile> = emptyList(),
     val activeProfileId: String? = null,
     val error: String? = null,
-    val successMessage: String? = null
+    val successMessage: String? = null,
+    // GDPR personal info request
+    val isRequestingInfo: Boolean = false,
+    val infoRequestSent: Boolean = false,
+    val estimatedTime: String? = null
 )
 
 @HiltViewModel
 class PersonalInformationViewModel @Inject constructor(
     private val profileRepository: ProfileRepository,
+    private val userRepository: UserRepository,
     private val preferencesManager: PreferencesManager
 ) : ViewModel() {
     
@@ -148,6 +154,28 @@ class PersonalInformationViewModel @Inject constructor(
         }
     }
     
+    fun requestPersonalInfo() {
+        if (_uiState.value.isRequestingInfo) return
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isRequestingInfo = true, error = null)
+            userRepository.requestPersonalInfo().fold(
+                onSuccess = { estimatedTime ->
+                    _uiState.value = _uiState.value.copy(
+                        isRequestingInfo = false,
+                        infoRequestSent = true,
+                        estimatedTime = estimatedTime
+                    )
+                },
+                onFailure = { error ->
+                    _uiState.value = _uiState.value.copy(
+                        isRequestingInfo = false,
+                        error = error.message ?: "Failed to request personal information"
+                    )
+                }
+            )
+        }
+    }
+
     fun clearMessages() {
         _uiState.value = _uiState.value.copy(error = null, successMessage = null)
     }

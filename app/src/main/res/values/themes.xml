@@ -12,5 +12,8 @@
     <style name="Theme.SplashScreen" parent="Theme.AppCompat.Light.NoActionBar">
         <item name="android:statusBarColor">@color/custom_red</item>
         <item name="android:windowBackground">@drawable/splash_screen</item>
+        <!-- API 31+ system splash ignores windowBackground; set the red background + logo here too -->
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/custom_red</item>
+        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@drawable/moreplex_splash_screen</item>
     </style>
 </resources>

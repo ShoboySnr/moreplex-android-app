@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.moreplex.moreplexplus.core.i18n.tr
 import com.moreplex.moreplexplus.domain.model.Movie
 
 @Composable
@@ -84,7 +85,6 @@ fun MovieCard(
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
         ) {
-            android.util.Log.d("MovieCard", "Loading image for ${movie.title}: ${movie.coverImageUrl}")
             AsyncImage(
                 model = ImageRequest.Builder(LocalContext.current)
                     .data(movie.coverImageUrl)
@@ -97,27 +97,30 @@ fun MovieCard(
                     .background(Color.DarkGray),
                 contentScale = ContentScale.Crop,
                 onError = { error ->
-                    android.util.Log.e("MovieCard", "Image load failed for ${movie.title}: ${error.result.throwable.message}")
                 }
             )
             
-            // Coming Soon Badge
+            // Badges (match the frontend): Coming Soon = yellow/black; Recently Added = red/white
+            // (only when not coming soon). Both pinned top-right.
             if (movie.isComingSoon && showComingSoonBadge) {
                 Box(
                     modifier = Modifier
+                        .align(Alignment.TopEnd)
                         .padding(8.dp)
-                        .background(
-                            color = Color(0xFFE50914),
-                            shape = RoundedCornerShape(4.dp)
-                        )
+                        .background(Color(0xFFEAB308), RoundedCornerShape(4.dp))
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
-                    Text(
-                        text = "COMING SOON",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
+                    Text(tr("coming_soon"), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                }
+            } else if (movie.recentlyAdded) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp)
+                        .background(Color(0xFFE50914), RoundedCornerShape(4.dp))
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Text(tr("recently_added"), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 }
             }
         }
@@ -149,13 +152,15 @@ fun CategoryGridSection(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp)
+            .padding(vertical = 4.dp)
     ) {
         // Section Title with See More button
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 2.dp),
+                // Extra bottom padding so "See More" has a comfortable, easy-to-tap area
+                // below the category name.
+                .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -165,33 +170,32 @@ fun CategoryGridSection(
                 fontWeight = FontWeight.Bold,
                 color = Color.White
             )
-            
+
             TextButton(onClick = onSeeMoreClick) {
                 Text(
-                    text = "See More",
+                    text = tr("see_more"),
                     fontSize = 14.sp,
                     color = Color.White
                 )
             }
         }
 
-        // 2-column grid - show all movies
-        val rows = (movies.size + 1) / 2 // Calculate number of rows needed
-        val gridHeight = (rows * 160).dp // Each row is approximately 160dp
-        
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.height(gridHeight)
+        // 2-column grid with intrinsic height (no fixed-height guesswork → no empty gaps)
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            items(movies) { movie ->
-                MovieCard(
-                    movie = movie,
-                    onClick = { onMovieClick(movie) },
-                    modifier = Modifier.fillMaxWidth()
-                )
+            movies.chunked(2).forEach { rowItems ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    rowItems.forEach { movie ->
+                        MovieCard(
+                            movie = movie,
+                            onClick = { onMovieClick(movie) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if (rowItems.size == 1) Spacer(modifier = Modifier.weight(1f))
+                }
             }
         }
     }

@@ -3,11 +3,14 @@ package com.moreplex.moreplexplus.presentation.player
 import android.app.Activity
 import android.content.pm.ActivityInfo
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.CircularProgressIndicator
+import com.moreplex.moreplexplus.presentation.components.ThreeDotsLoader
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -39,31 +42,53 @@ import kotlinx.coroutines.launch
 @Composable
 fun MoviePlayerScreen(
     movieSlug: String,
+    episodeId: Int? = null,
     onBackClick: () -> Unit,
+    onNavigateToMovie: (String) -> Unit = {},
     viewModel: MoviePlayerViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
     val activity = context as? Activity
     val uiState by viewModel.uiState.collectAsState()
     val lifecycleOwner = LocalLifecycleOwner.current
-    
-    // Lock to landscape orientation
+
+    // Lock to landscape, keep the screen on, and enter immersive full-screen (hide system bars)
     DisposableEffect(Unit) {
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val window = activity?.window
+        if (window != null) {
+            androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+            val controller = androidx.core.view.WindowInsetsControllerCompat(window, window.decorView)
+            controller.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            controller.systemBarsBehavior =
+                androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
         onDispose {
             activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            if (window != null) {
+                androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, true)
+                androidx.core.view.WindowInsetsControllerCompat(window, window.decorView)
+                    .show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            }
+        }
+    }
+
+    // Load movie or episode data
+    LaunchedEffect(movieSlug, episodeId) {
+        if (episodeId != null) {
+            viewModel.loadEpisode(episodeId)
+        } else {
+            viewModel.loadMovie(movieSlug)
         }
     }
     
-    // Load movie data
-    LaunchedEffect(movieSlug) {
-        viewModel.loadMovie(movieSlug)
-    }
-    
-    // ExoPlayer instance
+    // ExoPlayer instance (retain the track selector so we can toggle subtitle tracks)
+    val trackSelector = remember { DefaultTrackSelector(context) }
     val exoPlayer = remember {
         ExoPlayer.Builder(context)
-            .setTrackSelector(DefaultTrackSelector(context))
+            .setTrackSelector(trackSelector)
             .build()
     }
     
@@ -102,59 +127,113 @@ fun MoviePlayerScreen(
         }
     }
     
-    // Setup player when movie is loaded
-    LaunchedEffect(uiState.movie) {
-        uiState.movie?.let { movie ->
+    // Setup player when video URL becomes available (movie or episode)
+    val videoUrl = uiState.videoUrl
+    LaunchedEffect(videoUrl) {
+        if (!videoUrl.isNullOrBlank()) {
+            // Side-load subtitle files from the movie/episode (matches the frontend, which
+            // adds them as remote text tracks from movie.subtitles[]).
+            val subs = (uiState.movie?.subtitles ?: uiState.episode?.subtitles).orEmpty()
+            val subtitleConfigs = subs.mapNotNull { sub ->
+                if (sub.subtitlePath.isBlank()) null
+                else MediaItem.SubtitleConfiguration.Builder(android.net.Uri.parse(sub.subtitlePath))
+                    .setMimeType(
+                        if (sub.subtitlePath.endsWith(".vtt", ignoreCase = true))
+                            androidx.media3.common.MimeTypes.TEXT_VTT
+                        else androidx.media3.common.MimeTypes.APPLICATION_SUBRIP
+                    )
+                    .setLanguage(sub.languageCode)
+                    .setLabel(sub.language)
+                    .build()
+            }
             val mediaItem = MediaItem.Builder()
-                .setUri(movie.videoUrl)
+                .setUri(videoUrl)
+                .setSubtitleConfigurations(subtitleConfigs)
                 .build()
-            
             exoPlayer.apply {
                 setMediaItem(mediaItem)
                 prepare()
-                
-                // Seek to saved progress
-                if (uiState.watchProgress > 0) {
-                    seekTo(uiState.watchProgress * 1000) // Convert to milliseconds
-                }
-                
+                // Auto-play when video is ready
                 playWhenReady = true
+                play()
             }
-            
             viewModel.startProgressTracking()
         }
     }
-    
+
+    // Resume from the saved position. The watch progress is fetched asynchronously and can
+    // arrive AFTER the player is set up, so seek in its own effect (guarded to run once) rather
+    // than inline — otherwise the seek used watchProgress == 0 and playback started from the top.
+    var hasResumed by remember(videoUrl) { mutableStateOf(false) }
+    LaunchedEffect(videoUrl, uiState.watchProgress) {
+        if (!hasResumed && !videoUrl.isNullOrBlank() && uiState.watchProgress > 0) {
+            exoPlayer.seekTo(uiState.watchProgress * 1000)
+            hasResumed = true
+        }
+    }
+
+    // Apply subtitle selection: "Off" disables text tracks; otherwise pick the chosen language.
+    LaunchedEffect(uiState.selectedSubtitle, videoUrl) {
+        val selection = uiState.selectedSubtitle
+        val params = trackSelector.buildUponParameters()
+        if (selection == "Off") {
+            params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+        } else {
+            val code = (uiState.movie?.subtitles ?: uiState.episode?.subtitles).orEmpty()
+                .firstOrNull { it.language == selection }?.languageCode
+            params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+            if (!code.isNullOrBlank()) params.setPreferredTextLanguage(code)
+        }
+        trackSelector.setParameters(params)
+    }
+
+    // Apply audio selection by overriding the chosen in-manifest audio track (matches the
+    // frontend, which enables the selected audioTrack). "Default" clears the override.
+    LaunchedEffect(uiState.selectedAudio, uiState.duration) {
+        val selection = uiState.selectedAudio
+        val params = trackSelector.buildUponParameters()
+        params.clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+        if (selection != "Default") {
+            for (group in exoPlayer.currentTracks.groups) {
+                if (group.type == C.TRACK_TYPE_AUDIO) {
+                    for (i in 0 until group.length) {
+                        val format = group.getTrackFormat(i)
+                        val language = format.language ?: "Track ${i + 1}"
+                        val label = (format.label ?: language).replaceFirstChar { it.uppercase() }
+                        if (label == selection) {
+                            params.setOverrideForType(
+                                androidx.media3.common.TrackSelectionOverride(group.mediaTrackGroup, i)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        trackSelector.setParameters(params)
+    }
+
     // Player event listener
     DisposableEffect(exoPlayer) {
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 when (playbackState) {
                     Player.STATE_ENDED -> {
-                        // Video ended - delete progress
-                        uiState.movie?.let { movie ->
-                            viewModel.deleteWatchProgress(movie.id)
-                        }
+                        uiState.movie?.let { viewModel.deleteWatchProgress(it.id) }
+                        uiState.episode?.let { viewModel.deleteWatchProgress(it.id) }
+                        viewModel.onVideoEnded()
                     }
                     Player.STATE_READY -> {
-                        viewModel.updatePlaybackState(
-                            duration = exoPlayer.duration / 1000 // Convert to seconds
-                        )
+                        viewModel.updatePlaybackState(duration = exoPlayer.duration / 1000)
                     }
                     else -> {}
                 }
             }
-            
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 viewModel.updatePlaybackState(isPlaying = isPlaying)
             }
         }
-        
         exoPlayer.addListener(listener)
-        
-        onDispose {
-            exoPlayer.removeListener(listener)
-        }
+        onDispose { exoPlayer.removeListener(listener) }
     }
     
     // Update current position periodically
@@ -175,19 +254,27 @@ fun MoviePlayerScreen(
             .background(Color.Black)
     ) {
         when {
-            uiState.isLoading -> {
-                LoadingPlayer()
-            }
-            uiState.error != null -> {
-                ErrorPlayer(
-                    message = uiState.error!!,
-                    onRetry = { viewModel.loadMovie(movieSlug) }
+            uiState.isLoading -> LoadingPlayer()
+            uiState.error != null -> ErrorPlayer(
+                message = uiState.error!!,
+                onRetry = {
+                    if (episodeId != null) viewModel.loadEpisode(episodeId)
+                    else viewModel.loadMovie(movieSlug)
+                }
+            )
+            uiState.movie != null || uiState.episode != null -> {
+                val ep = uiState.episode
+                val displayMovie = uiState.movie ?: com.moreplex.moreplexplus.domain.model.Movie(
+                    id = ep!!.id,
+                    title = ep.displayTitle,
+                    slug = movieSlug,
+                    duration = ep.duration,
+                    featuredImagePath = ep.featuredImagePath,
+                    subtitles = ep.subtitles
                 )
-            }
-            uiState.movie != null -> {
                 MoviePlayerContent(
                     exoPlayer = exoPlayer,
-                    movie = uiState.movie!!,
+                    movie = displayMovie,
                     uiState = uiState,
                     viewModel = viewModel,
                     onBackClick = {
@@ -195,6 +282,17 @@ fun MoviePlayerScreen(
                         onBackClick()
                     }
                 )
+                // Up Next overlay — shown when playback ends and a related movie is available
+                if (uiState.showUpNext && uiState.nextMovie != null) {
+                    com.moreplex.moreplexplus.presentation.player.components.UpNextOverlay(
+                        nextMovie = uiState.nextMovie!!,
+                        onPlayNow = {
+                            exoPlayer.release()
+                            onNavigateToMovie(uiState.nextMovie!!.slug)
+                        },
+                        onCancel = { viewModel.dismissUpNext() }
+                    )
+                }
             }
         }
     }
@@ -211,22 +309,44 @@ fun MoviePlayerContent(
 ) {
     var showControls by remember { mutableStateOf(true) }
     var controlsTimeoutJob by remember { mutableStateOf<Job?>(null) }
-    
-    // Auto-hide controls and title after 3 seconds when playing
+    val scope = rememberCoroutineScope()
+
+    // Show the controls and schedule them to auto-hide after 5s of inactivity (only while playing).
     fun resetControlsTimeout() {
         controlsTimeoutJob?.cancel()
         showControls = true
         viewModel.setShowControls(true)
-        
-        controlsTimeoutJob = CoroutineScope(Dispatchers.Main).launch {
-            delay(3000)
-            if (uiState.isPlaying) {
+
+        controlsTimeoutJob = scope.launch {
+            delay(5000)
+            // Read the live player state (not the captured uiState) so this stays correct.
+            if (exoPlayer.isPlaying) {
                 showControls = false
                 viewModel.setShowControls(false)
             }
         }
     }
-    
+
+    // Tap anywhere on the video (outside the control buttons) behaves like:
+    //  • controls hidden            → pause + show controls
+    //  • controls showing & playing → hide controls
+    //  • controls showing & paused  → resume + show controls (auto-hide after 5s)
+    fun onScreenTapped() {
+        if (!showControls) {
+            exoPlayer.pause()
+            controlsTimeoutJob?.cancel()
+            showControls = true
+            viewModel.setShowControls(true)
+        } else if (exoPlayer.isPlaying) {
+            controlsTimeoutJob?.cancel()
+            showControls = false
+            viewModel.setShowControls(false)
+        } else {
+            exoPlayer.play()
+            resetControlsTimeout()
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -243,21 +363,29 @@ fun MoviePlayerContent(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT
                     )
-                    
-                    // Click to show/hide controls
-                    setOnClickListener {
-                        resetControlsTimeout()
-                    }
                 }
             },
             modifier = Modifier.fillMaxSize()
         )
-        
-        // Watermark Overlay
-        WatermarkOverlay(
-            modifier = Modifier.fillMaxSize()
+
+        // Full-screen tap layer (sits above the video, below the control buttons so the
+        // buttons still receive their own taps; empty areas fall through to here).
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) { onScreenTapped() }
         )
-        
+
+        // Watermark Overlay (anti-piracy, shows the viewer's email like the frontend)
+        val userEmail by viewModel.userEmail.collectAsState()
+        WatermarkOverlay(
+            modifier = Modifier.fillMaxSize(),
+            userEmail = userEmail
+        )
+
         // Custom Player Controls
         if (showControls || !uiState.isPlaying) {
             PlayerControlsOverlay(
@@ -269,7 +397,7 @@ fun MoviePlayerContent(
                 onInteraction = { resetControlsTimeout() }
             )
         }
-        
+
         // Center Play Button (when paused)
         if (!uiState.isPlaying) {
             CenterPlayButton(
@@ -279,20 +407,20 @@ fun MoviePlayerContent(
                 }
             )
         }
-        
-        // Movie Title Overlay (when paused or controls visible)
-        if (!uiState.isPlaying || showControls) {
+
+        // Movie Title Overlay (at far right, opposite back button)
+        if (showControls || !uiState.isPlaying) {
             MovieInfoOverlay(
                 movie = movie,
                 duration = uiState.duration,
-                modifier = Modifier.align(Alignment.BottomStart)
+                modifier = Modifier.align(Alignment.TopEnd)
             )
         }
     }
-    
-    // Initialize controls timeout
-    LaunchedEffect(Unit) {
-        resetControlsTimeout()
+
+    // Whenever playback starts/resumes, show controls then auto-hide after 5s.
+    LaunchedEffect(uiState.isPlaying) {
+        if (uiState.isPlaying) resetControlsTimeout()
     }
 }
 
@@ -304,9 +432,9 @@ fun LoadingPlayer() {
             .background(Color.Black),
         contentAlignment = Alignment.Center
     ) {
-        CircularProgressIndicator(
-            color = Color(0xFFE50914),
-            modifier = Modifier.size(48.dp)
+        ThreeDotsLoader(
+            dotSize = 14.dp,
+            dotColor = Color(0xFFE50914)
         )
     }
 }
@@ -333,10 +461,11 @@ fun ErrorPlayer(
             androidx.compose.material3.Button(
                 onClick = onRetry,
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFFE50914)
+                    containerColor = Color(0xFFE50914),
+                    contentColor = Color.White
                 )
             ) {
-                Text("Retry")
+                Text("Retry", color = androidx.compose.ui.graphics.Color.White)
             }
         }
     }

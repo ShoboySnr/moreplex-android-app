@@ -1,22 +1,28 @@
 package com.moreplex.moreplexplus.presentation.search
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SignalCellularAlt
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -26,18 +32,70 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.moreplex.moreplexplus.domain.model.Movie
 import com.moreplex.moreplexplus.presentation.components.MovieDetailBottomSheet
 import com.moreplex.moreplexplus.presentation.home.components.MovieCard
+import com.moreplex.moreplexplus.core.i18n.tr
 import com.moreplex.moreplexplus.presentation.home.components.MovieCardSkeleton
+
+/** Built-in, searchable service modules (no backend catalog — these are app-level shortcuts). */
+enum class ServiceTarget { AIRTIME, DATA }
+
+data class ServiceShortcut(
+    val titleKey: String,
+    val subtitleKey: String,
+    val icon: ImageVector,
+    val color: Color,
+    val target: ServiceTarget,
+    val keywords: List<String>
+) {
+    fun matches(query: String): Boolean {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) return false
+        return keywords.any { it.contains(q) || q.contains(it) }
+    }
+}
+
+private val SERVICE_SHORTCUTS = listOf(
+    ServiceShortcut(
+        titleKey = "airtime",
+        subtitleKey = "buy_airtime_short",
+        icon = Icons.Default.Phone,
+        color = Color(0xFF4CAF50),
+        target = ServiceTarget.AIRTIME,
+        keywords = listOf("airtime", "recharge", "top up", "topup", "credit", "mtn", "airtel", "glo")
+    ),
+    ServiceShortcut(
+        titleKey = "data",
+        subtitleKey = "buy_data_bundles",
+        icon = Icons.Default.SignalCellularAlt,
+        color = Color(0xFF2196F3),
+        target = ServiceTarget.DATA,
+        keywords = listOf("data", "internet", "bundle", "gb", "mb", "mtn", "airtel", "glo")
+    )
+)
 
 @Composable
 fun SearchScreen(
     viewModel: SearchViewModel = hiltViewModel(),
     onNavigateToPlayer: (String) -> Unit = {},
-    onMovieDetailClick: (String) -> Unit = {}
+    onMovieDetailClick: (String) -> Unit = {},
+    onNavigateToAirtime: () -> Unit = {},
+    onNavigateToData: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val keyboardController = LocalSoftwareKeyboardController.current
     var selectedMovie by remember { mutableStateOf<Movie?>(null) }
     var showBottomSheet by remember { mutableStateOf(false) }
+
+    val onServiceClick: (ServiceTarget) -> Unit = { target ->
+        when (target) {
+            ServiceTarget.AIRTIME -> onNavigateToAirtime()
+            ServiceTarget.DATA -> onNavigateToData()
+        }
+    }
+
+    // Service shortcuts matching the current query (shown in Search Results).
+    val matchingServices = remember(uiState.searchQuery) {
+        SERVICE_SHORTCUTS.filter { it.matches(uiState.searchQuery) }
+    }
 
     Column(
         modifier = Modifier
@@ -53,7 +111,7 @@ fun SearchScreen(
                 .padding(16.dp),
             placeholder = {
                 Text(
-                    text = "Search movies...",
+                    text = tr("search_movies"),
                     color = Color.Gray,
                     fontSize = 14.sp
                 )
@@ -61,7 +119,7 @@ fun SearchScreen(
             leadingIcon = {
                 Icon(
                     imageVector = Icons.Default.Search,
-                    contentDescription = "Search",
+                    contentDescription = tr("search"),
                     tint = Color.Gray,
                     modifier = Modifier.size(20.dp)
                 )
@@ -71,7 +129,7 @@ fun SearchScreen(
                     IconButton(onClick = { viewModel.clearSearch() }) {
                         Icon(
                             imageVector = Icons.Default.Clear,
-                            contentDescription = "Clear",
+                            contentDescription = tr("clear"),
                             tint = Color.Gray,
                             modifier = Modifier.size(20.dp)
                         )
@@ -109,14 +167,23 @@ fun SearchScreen(
             // Search Results Section
             item(span = { GridItemSpan(2) }) {
                 Text(
-                    text = "Search Results",
+                    text = tr("search_results"),
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White,
                     modifier = Modifier.padding(vertical = 8.dp)
                 )
             }
-            
+
+            // Matching service shortcuts (Airtime / Data networks) appear alongside results.
+            items(matchingServices, span = { GridItemSpan(1) }) { service ->
+                ServiceShortcutCard(
+                    shortcut = service,
+                    onClick = { onServiceClick(service.target) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
             when {
                 uiState.isSearching -> {
                     items(6, span = { GridItemSpan(1) }) {
@@ -126,7 +193,7 @@ fun SearchScreen(
                 !uiState.hasSearched && uiState.searchQuery.isEmpty() -> {
                     item(span = { GridItemSpan(2) }) {
                         Text(
-                            text = "Enter your search query above",
+                            text = tr("enter_your_search"),
                             color = Color.Gray,
                             fontSize = 14.sp,
                             modifier = Modifier.padding(vertical = 8.dp)
@@ -153,15 +220,16 @@ fun SearchScreen(
                                     containerColor = Color(0xFFE50914)
                                 )
                             ) {
-                                Text("Retry")
+                                Text(tr("retry"), color = androidx.compose.ui.graphics.Color.White)
                             }
                         }
                     }
                 }
-                uiState.searchResults.isEmpty() && uiState.hasSearched -> {
+                // Only show "no results" when neither movies nor services matched.
+                uiState.searchResults.isEmpty() && uiState.hasSearched && matchingServices.isEmpty() -> {
                     item(span = { GridItemSpan(2) }) {
                         Text(
-                            text = "No movies found for \"${uiState.searchQuery}\"",
+                            text = "${tr("no_movies_found")} \"${uiState.searchQuery}\"",
                             color = Color.Gray,
                             fontSize = 14.sp,
                             modifier = Modifier.padding(vertical = 8.dp)
@@ -181,22 +249,31 @@ fun SearchScreen(
                     }
                 }
             }
-            
+
             // Recommended Section - Always visible
             item(span = { GridItemSpan(2) }) {
                 Spacer(modifier = Modifier.height(24.dp))
             }
-            
+
             item(span = { GridItemSpan(2) }) {
                 Text(
-                    text = "Recommended",
+                    text = tr("recommended"),
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White,
                     modifier = Modifier.padding(vertical = 8.dp)
                 )
             }
-            
+
+            // Airtime & Data shortcuts always appear in Recommended, alongside movies.
+            items(SERVICE_SHORTCUTS, span = { GridItemSpan(1) }) { service ->
+                ServiceShortcutCard(
+                    shortcut = service,
+                    onClick = { onServiceClick(service.target) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
             when {
                 uiState.isLoadingRecommended -> {
                     items(6, span = { GridItemSpan(1) }) {
@@ -204,14 +281,7 @@ fun SearchScreen(
                     }
                 }
                 uiState.recommendedMovies.isEmpty() -> {
-                    item(span = { GridItemSpan(2) }) {
-                        Text(
-                            text = "No recommended movies available",
-                            color = Color.Gray,
-                            fontSize = 14.sp,
-                            modifier = Modifier.padding(vertical = 8.dp)
-                        )
-                    }
+                    // Services still show above; no extra empty message needed.
                 }
                 else -> {
                     items(uiState.recommendedMovies, span = { GridItemSpan(1) }) { movie ->
@@ -228,7 +298,7 @@ fun SearchScreen(
             }
         }
     }
-    
+
     // Movie Detail Bottom Sheet
     if (showBottomSheet && selectedMovie != null) {
         MovieDetailBottomSheet(
@@ -246,5 +316,54 @@ fun SearchScreen(
                 onMovieDetailClick(selectedMovie!!.slug)
             }
         )
+    }
+}
+
+/** A service shortcut rendered with the same footprint as a movie poster card. */
+@Composable
+private fun ServiceShortcutCard(
+    shortcut: ServiceShortcut,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .aspectRatio(2f / 3f)
+            .clip(RoundedCornerShape(12.dp))
+            .background(shortcut.color.copy(alpha = 0.18f))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(CircleShape)
+                    .background(shortcut.color),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = shortcut.icon,
+                    contentDescription = tr(shortcut.titleKey),
+                    tint = Color.White,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = tr(shortcut.titleKey),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.White
+            )
+            Text(
+                text = tr(shortcut.subtitleKey),
+                fontSize = 12.sp,
+                color = Color.White.copy(alpha = 0.7f)
+            )
+        }
     }
 }

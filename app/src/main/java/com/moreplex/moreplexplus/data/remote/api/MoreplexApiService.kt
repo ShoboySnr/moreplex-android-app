@@ -3,14 +3,21 @@ package com.moreplex.moreplexplus.data.remote.api
 import com.moreplex.moreplexplus.data.remote.dto.auth.AuthResponse
 import com.moreplex.moreplexplus.data.remote.dto.auth.LoginRequest
 import com.moreplex.moreplexplus.data.remote.dto.auth.RegisterRequest
+import com.moreplex.moreplexplus.data.remote.dto.profile.ProfileResponse
 import com.moreplex.moreplexplus.data.remote.dto.profile.ProfilesResponse
 import retrofit2.Response
 import retrofit2.http.*
 
 interface MoreplexApiService {
-    
+
+    // ==================== Offline / Local movies ====================
+    @POST("local-movies/scan-from-metas")
+    suspend fun scanFromMetas(
+        @Body request: com.moreplex.moreplexplus.data.remote.dto.localmovie.ScanMetasRequest
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.localmovie.ScanMetasResponse>
+
     // ==================== Authentication ====================
-    
+
     @POST("login")
     suspend fun login(
         @Query("locale") locale: String,
@@ -49,25 +56,105 @@ interface MoreplexApiService {
     @GET("user")
     suspend fun getCurrentUser(
         @Query("locale") locale: String
-    ): Response<AuthResponse>
-    
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.auth.UserResponse>
+
+    // ==================== Airtime & Data (VTUGate) ====================
+
+    @GET("vtugate/data/categories/{network}")
+    suspend fun getDataCategories(
+        @Path("network") network: String
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtpass.DataCategoriesResponse>
+
+    @GET("vtugate/data/plans-by-service/{serviceId}")
+    suspend fun getDataPlansByService(
+        @Path("serviceId") serviceId: String
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtpass.DataPlansResponse>
+
+    @GET("vtugate/data/plans/{network}")
+    suspend fun getDataPlans(
+        @Path("network") network: String
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtpass.DataPlansResponse>
+
+    @POST("vtugate/data/purchase")
+    suspend fun purchaseData(
+        @Body request: com.moreplex.moreplexplus.data.remote.dto.vtpass.DataPurchaseRequest
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtpass.DataPurchaseResponse>
+
+    @POST("vtugate/airtime/purchase")
+    suspend fun purchaseAirtime(
+        @Body request: com.moreplex.moreplexplus.data.remote.dto.vtpass.AirtimePurchaseRequest
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtpass.AirtimePurchaseResponse>
+
+    // Networks shown in the airtime/data screens (fetched live from VTUGate).
+    @GET("vtugate/networks")
+    suspend fun getNetworks(): Response<com.moreplex.moreplexplus.data.remote.dto.vtpass.NetworksResponse>
+
+    // Poll targets for the airtime/data payment (no dependency on the browser redirect).
+    @GET("vtugate/airtime/verify/{requestId}")
+    suspend fun verifyAirtime(
+        @Path("requestId") requestId: String
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtpass.VtpassVerifyResponse>
+
+    @GET("vtugate/data/verify/{requestId}")
+    suspend fun verifyData(
+        @Path("requestId") requestId: String
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtpass.VtpassVerifyResponse>
+
+    // ==================== Electricity ====================
+    @GET("vtugate/electricity/discos")
+    suspend fun getElectricityDiscos(): Response<com.moreplex.moreplexplus.data.remote.dto.vtpass.DiscosResponse>
+
+    @POST("vtugate/electricity/verify")
+    suspend fun verifyElectricity(
+        @Body request: com.moreplex.moreplexplus.data.remote.dto.vtpass.ElectricityVerifyRequest
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtpass.ElectricityVerifyResponse>
+
+    @POST("vtugate/electricity/purchase")
+    suspend fun purchaseElectricity(
+        @Body request: com.moreplex.moreplexplus.data.remote.dto.vtpass.ElectricityPurchaseRequest
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtpass.BillPurchaseResponse>
+
+    // ==================== Cable TV ====================
+    @GET("vtugate/tv/services")
+    suspend fun getTvServices(): Response<com.moreplex.moreplexplus.data.remote.dto.vtpass.TvServicesResponse>
+
+    @POST("vtugate/tv/verify")
+    suspend fun verifyCableTv(
+        @Body request: com.moreplex.moreplexplus.data.remote.dto.vtpass.TvVerifyRequest
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtpass.TvVerifyResponse>
+
+    @POST("vtugate/tv/purchase")
+    suspend fun purchaseCableTv(
+        @Body request: com.moreplex.moreplexplus.data.remote.dto.vtpass.TvPurchaseRequest
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtpass.BillPurchaseResponse>
+
+    // Poll target for bills (electricity / cable TV).
+    @GET("vtugate/bill/verify/{requestId}")
+    suspend fun verifyBill(
+        @Path("requestId") requestId: String
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtpass.BillVerifyResponse>
+
     // ==================== Movies ====================
     
+    @Headers("Cache-Control: public, max-age=300") // Cache for 5 minutes
     @GET("movies/featured")
     suspend fun getFeaturedMovies(
         @Query("locale") locale: String
     ): Response<com.moreplex.moreplexplus.data.remote.dto.movie.FeaturedMoviesResponse>
     
+    @Headers("Cache-Control: public, max-age=300") // Cache for 5 minutes
     @GET("movies/recent")
     suspend fun getRecentMovies(
         @Query("locale") locale: String
     ): Response<com.moreplex.moreplexplus.data.remote.dto.movie.MoviesResponse>
     
+    @Headers("Cache-Control: public, max-age=1800") // Cache for 30 minutes
     @GET("movies/coming-soon")
     suspend fun getComingSoonMovies(
         @Query("locale") locale: String
     ): Response<com.moreplex.moreplexplus.data.remote.dto.movie.SimpleMoviesResponse>
     
+    @Headers("Cache-Control: public, max-age=300") // Cache for 5 minutes
     @GET("accounts/{profileId}/movies/most-watched")
     suspend fun getMostWatchedMovies(
         @Path("profileId") profileId: String,
@@ -80,6 +167,7 @@ interface MoreplexApiService {
         @Query("locale") locale: String
     ): Response<com.moreplex.moreplexplus.data.remote.dto.movie.ContinueWatchingResponse>
     
+    @Headers("Cache-Control: public, max-age=600") // Cache for 10 minutes
     @GET("movies/recommended")
     suspend fun getRecommendedMovies(
         @Query("locale") locale: String
@@ -87,11 +175,13 @@ interface MoreplexApiService {
     
     // ==================== Categories ====================
     
+    @Headers("Cache-Control: public, max-age=3600") // Cache for 1 hour
     @GET("category")
     suspend fun getCategories(
         @Query("locale") locale: String
     ): Response<com.moreplex.moreplexplus.data.remote.dto.movie.CategoriesResponse>
     
+    @Headers("Cache-Control: public, max-age=600") // Cache for 10 minutes
     @GET("category/{slug}/movies")
     suspend fun getCategoryMovies(
         @Path("slug") slug: String,
@@ -111,6 +201,7 @@ interface MoreplexApiService {
         @Query("locale") locale: String
     ): Response<com.moreplex.moreplexplus.data.remote.dto.movie.MovieDetailResponse>
     
+    @Headers("Cache-Control: public, max-age=1800") // Cache for 30 minutes
     @GET("movies/{slug}")
     suspend fun getMovieBySlug(
         @Path("slug") slug: String,
@@ -131,7 +222,7 @@ interface MoreplexApiService {
         @Part("name") name: okhttp3.RequestBody,
         @Part("language") language: okhttp3.RequestBody,
         @Part picture: okhttp3.MultipartBody.Part?
-    ): Response<ProfilesResponse>
+    ): Response<ProfileResponse>
     
     @Multipart
     @POST("accounts/{id}")
@@ -141,7 +232,7 @@ interface MoreplexApiService {
         @Part("name") name: okhttp3.RequestBody,
         @Part("language") language: okhttp3.RequestBody,
         @Part picture: okhttp3.MultipartBody.Part?
-    ): Response<ProfilesResponse>
+    ): Response<ProfileResponse>
     
     @DELETE("accounts/{id}")
     suspend fun deleteProfile(
@@ -154,7 +245,25 @@ interface MoreplexApiService {
         @Path("id") id: Int,
         @Query("locale") locale: String
     ): Response<Unit>
-    
+
+    @GET("accounts/{profileId}/device-limit")
+    suspend fun checkDeviceLimit(
+        @Path("profileId") profileId: String,
+        @Query("locale") locale: String
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.profile.DeviceLimitResponse>
+
+    @GET("accounts/{profileId}/devices")
+    suspend fun getAccountDevices(
+        @Path("profileId") profileId: String,
+        @Query("locale") locale: String
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.device.AccountDevicesResponse>
+
+    @POST("accounts/{profileId}/devices/sign-out")
+    suspend fun signOutAllDevices(
+        @Path("profileId") profileId: String,
+        @Query("locale") locale: String
+    ): Response<Unit>
+
     // ==================== Live TV ====================
     
     @GET("readEpg")
@@ -228,12 +337,18 @@ interface MoreplexApiService {
         @Query("locale") locale: String,
         @Body request: com.moreplex.moreplexplus.data.remote.dto.payment.PaymentRequest
     ): Response<com.moreplex.moreplexplus.data.remote.dto.payment.PaymentResponse>
-    
+
+    @POST("create-pawapay-payment")
+    suspend fun createPawaPayPayment(
+        @Query("locale") locale: String,
+        @Body request: com.moreplex.moreplexplus.data.remote.dto.payment.PaymentRequest
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.payment.PaymentResponse>
+
     @GET("verify-payment/{reference}")
     suspend fun verifyPayment(
         @Path("reference") reference: String,
         @Query("locale") locale: String
-    ): Response<com.moreplex.moreplexplus.data.remote.dto.payment.PaymentVerificationResponse>
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.payment.VerifyPaymentResponse>
     
     // ==================== Notifications ====================
     
@@ -322,6 +437,14 @@ interface MoreplexApiService {
         @Query("locale") locale: String
     ): Response<Unit>
     
+    // ==================== Personal Info (GDPR) ====================
+
+    @GET("accounts/{profileId}/request-personal-info")
+    suspend fun requestPersonalInfo(
+        @Path("profileId") profileId: String,
+        @Query("locale") locale: String
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.profile.RequestPersonalInfoResponse>
+
     // ==================== Contact ====================
     
     @POST("contact")
@@ -330,6 +453,126 @@ interface MoreplexApiService {
         @Body request: Map<String, String>
     ): Response<Unit>
     
+    // ==================== Downloads ====================
+
+    @GET("downloads")
+    suspend fun getDownloads(
+        @Query("locale") locale: String
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.download.DownloadsListResponse>
+
+    @GET("downloads/stats")
+    suspend fun getDownloadStats(
+        @Query("locale") locale: String
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.download.DownloadStatsResponse>
+
+    @POST("downloads")
+    suspend fun initiateDownload(
+        @Query("locale") locale: String,
+        @Body request: Map<String, Any>
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.download.InitiateDownloadResponse>
+
+    @GET("downloads/{downloadId}/status")
+    suspend fun getDownloadStatus(
+        @Path("downloadId") downloadId: String,
+        @Query("locale") locale: String
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.download.DownloadStatusResponse>
+
+    @DELETE("downloads/{downloadId}")
+    suspend fun deleteDownload(
+        @Path("downloadId") downloadId: String,
+        @Query("locale") locale: String
+    ): Response<Unit>
+
+    @POST("downloads/validate-license")
+    suspend fun validateDownloadLicense(
+        @Query("locale") locale: String,
+        @Body request: Map<String, String>
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.download.ValidateLicenseResponse>
+
+    @GET("movies/{slug}/download")
+    suspend fun getMovieDownloadStatus(
+        @Path("slug") slug: String,
+        @Query("locale") locale: String
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.download.MovieDownloadCheckResponse>
+
+    // ==================== Related Movies ====================
+
+    @Headers("Cache-Control: public, max-age=600")
+    @GET("movies/{slug}/related")
+    suspend fun getRelatedMovies(
+        @Path("slug") slug: String,
+        @Query("locale") locale: String
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.movie.SimpleMoviesResponse>
+
+    // ==================== Likes ====================
+
+    @GET("accounts/{profileId}/movies/{slug}/like")
+    suspend fun getLikeStatus(
+        @Path("profileId") profileId: String,
+        @Path("slug") slug: String,
+        @Query("locale") locale: String
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.movie.LikeStatusResponse>
+
+    @POST("accounts/{profileId}/movies/{slug}/like")
+    suspend fun toggleLike(
+        @Path("profileId") profileId: String,
+        @Path("slug") slug: String,
+        @Query("locale") locale: String
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.movie.LikeStatusResponse>
+
+    // Public like count for a movie.
+    @GET("movies/{slug}/likes")
+    suspend fun getLikesCount(
+        @Path("slug") slug: String
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.movie.LikesCountResponse>
+
+    // ==================== Ad Banners ====================
+
+    @Headers("Cache-Control: public, max-age=600")
+    @GET("ad-banners")
+    suspend fun getAdBanners(
+        @Query("locale") locale: String
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.movie.AdBannersResponse>
+
+    // ==================== All Movies ====================
+
+    @Headers("Cache-Control: public, max-age=300") // 5 minutes
+    @GET("movies/all")
+    suspend fun getAllMovies(
+        @Query("locale") locale: String,
+        @Query("page") page: Int = 1
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.movie.MoviesResponse>
+
+    // ==================== Genres ====================
+
+    @Headers("Cache-Control: public, max-age=3600") // 1 hour
+    @GET("genre")
+    suspend fun getGenres(
+        @Query("locale") locale: String
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.movie.GenresResponse>
+
+    @Headers("Cache-Control: public, max-age=600") // 10 minutes
+    @GET("genre/{genreId}/movies")
+    suspend fun getGenreMovies(
+        @Path("genreId") genreId: String,
+        @Query("locale") locale: String,
+        @Query("page") page: Int = 1
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.movie.GenreMoviesResponse>
+
+    // ==================== Series / Seasons / Episodes ====================
+
+    @GET("movies/{slug}/series")
+    suspend fun getSeasons(
+        @Path("slug") slug: String,
+        @Query("locale") locale: String
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.movie.SeasonsResponse>
+
+    @GET("series/{seasonId}/episodes")
+    suspend fun getEpisodes(
+        @Path("seasonId") seasonId: Int,
+        @Query("locale") locale: String
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.movie.EpisodesResponse>
+
     // ==================== Watch Progress ====================
     
     @GET("accounts/{profileId}/watch-progress")

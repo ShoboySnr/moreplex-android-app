@@ -39,38 +39,15 @@ class NotificationsViewModel @Inject constructor() : ViewModel() {
     fun loadNotifications() {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
-            
+
             try {
-                val notifications = listOf(
-                    Notification(
-                        id = "1",
-                        title = "Welcome to Moreplex!",
-                        message = "Start exploring thousands of movies and TV shows",
-                        timeAgo = "2 hours ago",
-                        isRead = false
-                    ),
-                    Notification(
-                        id = "2",
-                        title = "New Movies Added",
-                        message = "Check out the latest additions to our collection",
-                        timeAgo = "1 day ago",
-                        isRead = true
-                    ),
-                    Notification(
-                        id = "3",
-                        title = "Subscription Reminder",
-                        message = "Your subscription will renew in 7 days",
-                        timeAgo = "3 days ago",
-                        isRead = true
-                    )
-                )
-                
-                val unreadCount = notifications.count { !it.isRead }
-                
+                // No notifications backend yet — show an empty state instead of mock content.
+                val notifications = emptyList<Notification>()
+
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     notifications = notifications,
-                    unreadCount = unreadCount,
+                    unreadCount = notifications.count { !it.isRead },
                     error = null
                 )
             } catch (e: Exception) {

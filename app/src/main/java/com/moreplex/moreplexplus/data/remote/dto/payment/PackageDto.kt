@@ -40,5 +40,5 @@ data class PackageDto(
 data class PackagesResponse(
     @SerializedName("status") val status: Boolean,
     @SerializedName("message") val message: String,
-    @SerializedName("data") val data: List<PackageDto>
+    @SerializedName("data") val data: List<PackageDto>?
 )

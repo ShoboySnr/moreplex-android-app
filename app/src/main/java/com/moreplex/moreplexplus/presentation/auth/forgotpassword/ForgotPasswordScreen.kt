@@ -22,6 +22,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.moreplex.moreplexplus.presentation.components.ThreeDotsLoader
+import com.moreplex.moreplexplus.core.i18n.tr
 
 @Composable
 fun ForgotPasswordScreen(
@@ -59,7 +61,7 @@ fun ForgotPasswordScreen(
         ) {
             Icon(
                 imageVector = Icons.Default.ArrowBack,
-                contentDescription = "Back",
+                contentDescription = tr("back"),
                 tint = Color.White,
                 modifier = Modifier.size(28.dp)
             )
@@ -90,15 +92,15 @@ fun ForgotPasswordScreen(
                         painter = painterResource(id = com.moreplex.moreplexplus.R.drawable.moreplexplus_logo),
                         contentDescription = "Moreplex+ Logo",
                         modifier = Modifier
-                            .height(60.dp)
-                            .fillMaxWidth(0.7f),
+                            .height(50.dp)
+                            .fillMaxWidth(0.45f),
                         contentScale = ContentScale.Fit
                     )
                     
                     Spacer(modifier = Modifier.height(24.dp))
                     
                     Text(
-                        text = "Forgot Password",
+                        text = tr("forgot_password"),
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Normal,
                         color = Color.White,
@@ -108,7 +110,7 @@ fun ForgotPasswordScreen(
                     Spacer(modifier = Modifier.height(16.dp))
                     
                     Text(
-                        text = "Enter your email address to reset your password",
+                        text = tr("send_reset_email"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = Color(0xFF9CA3AF),
                         fontSize = 14.sp,
@@ -120,7 +122,7 @@ fun ForgotPasswordScreen(
                     OutlinedTextField(
                         value = email,
                         onValueChange = { email = it },
-                        placeholder = { Text("Email", color = Color(0xFF9CA3AF)) },
+                        placeholder = { Text(tr("email"), color = Color(0xFF9CA3AF)) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(
@@ -159,14 +161,13 @@ fun ForgotPasswordScreen(
                         shape = RoundedCornerShape(4.dp)
                     ) {
                         if (isLoading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(24.dp),
-                                color = Color.White,
-                                strokeWidth = 2.dp
+                            ThreeDotsLoader(
+                                dotSize = 8.dp,
+                                dotColor = Color.White
                             )
                         } else {
                             Text(
-                                text = "Send Reset Link",
+                                text = tr("send_reset_link"),
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Normal,
                                 color = Color.White
@@ -181,7 +182,7 @@ fun ForgotPasswordScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            "Back to Login",
+                            tr("back_to_login"),
                             color = Color.White,
                             fontSize = 14.sp,
                             textAlign = TextAlign.Center

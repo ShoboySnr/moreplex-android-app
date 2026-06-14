@@ -19,9 +19,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.moreplex.moreplexplus.presentation.components.ThreeDotsLoader
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.moreplex.moreplexplus.presentation.components.AppHeader
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NotificationsScreen(
     onBackClick: () -> Unit,
@@ -30,100 +32,59 @@ fun NotificationsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black)
-    ) {
-        AppHeader(
-            onProfileClick = onProfileClick,
-            onNotificationClick = {}
-        )
-        
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Color(0xFF1A1A1A))
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.ArrowBack,
-                    contentDescription = "Back",
-                    tint = Color.White,
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clickable(onClick = onBackClick)
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Notifications", fontSize = 18.sp, fontWeight = FontWeight.Bold) },
+                navigationIcon = {
+                    IconButton(onClick = onBackClick) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White)
+                    }
+                },
+                actions = {
+                    if (uiState.notifications.isNotEmpty()) {
+                        TextButton(onClick = { viewModel.markAllAsRead() }) {
+                            Text("Mark all as read", fontSize = 13.sp, color = Color(0xFFE50914))
+                        }
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Black,
+                    titleContentColor = Color.White
                 )
-                
-                Text(
-                    text = "Notifications",
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
-            }
-            
-            if (uiState.notifications.isNotEmpty()) {
-                TextButton(onClick = { viewModel.markAllAsRead() }) {
-                    Text(
-                        text = "Mark all as read",
-                        fontSize = 14.sp,
-                        color = Color(0xFFE50914)
-                    )
+            )
+        },
+        containerColor = Color.Black
+    ) { paddingValues ->
+        Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
+            when {
+                uiState.isLoading -> {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        ThreeDotsLoader(dotSize = 10.dp, dotColor = Color(0xFFE50914))
+                    }
                 }
-            }
-        }
-
-        when {
-            uiState.isLoading -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator(
-                        color = Color(0xFFE50914),
-                        modifier = Modifier.size(48.dp)
-                    )
-                }
-            }
-            uiState.error != null -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
+                uiState.error != null -> {
                     Column(
+                        modifier = Modifier.fillMaxSize().padding(16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Text(
-                            text = uiState.error ?: "An error occurred",
-                            color = Color.White,
-                            fontSize = 16.sp
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(uiState.error ?: "An error occurred", color = Color.White, fontSize = 14.sp)
+                        Spacer(modifier = Modifier.height(12.dp))
                         Button(
                             onClick = { viewModel.loadNotifications() },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFFE50914)
+                                containerColor = Color(0xFFE50914),
+                                contentColor = Color.White
                             )
                         ) {
-                            Text("Retry")
+                            Text("Retry", color = Color.White)
                         }
                     }
                 }
-            }
-            uiState.notifications.isEmpty() -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
+                uiState.notifications.isEmpty() -> {
                     Column(
+                        modifier = Modifier.fillMaxSize(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
@@ -131,37 +92,26 @@ fun NotificationsScreen(
                             imageVector = Icons.Default.Notifications,
                             contentDescription = null,
                             tint = Color.Gray,
-                            modifier = Modifier.size(64.dp)
+                            modifier = Modifier.size(48.dp)
                         )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = "No notifications yet",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "We'll notify you when something new arrives",
-                            fontSize = 14.sp,
-                            color = Color.Gray
-                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text("No notifications yet", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text("We'll notify you when something new arrives", fontSize = 12.sp, color = Color.Gray)
                     }
                 }
-            }
-            else -> {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(uiState.notifications) { notification ->
-                        NotificationCard(
-                            notification = notification,
-                            onClick = {
-                                viewModel.markAsRead(notification.id)
-                            }
-                        )
+                else -> {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(uiState.notifications) { notification ->
+                            NotificationCard(
+                                notification = notification,
+                                onClick = { viewModel.markAsRead(notification.id) }
+                            )
+                        }
                     }
                 }
             }

@@ -102,14 +102,17 @@ class UserRepositoryImpl @Inject constructor(
                 val subscriptions = response.body()!!.data.map { dto ->
                     Subscription(
                         id = dto.id,
-                        packageName = dto.packageName,
-                        period = dto.period,
-                        amount = dto.amount,
+                        packageName = dto.packageName?.takeIf { it.isNotBlank() } ?: "Subscription",
+                        period = dto.period ?: "Monthly",
+                        amount = dto.amount ?: "0.00",
                         status = dto.status,
                         startDate = dto.startDate,
                         endDate = dto.endDate,
                         paymentProvider = dto.paymentProvider,
-                        createdAt = dto.createdAt
+                        createdAt = dto.createdAt ?: "",
+                        packageId = dto.packageId,
+                        code = dto.code,
+                        type = dto.type
                     )
                 }
                 Result.success(subscriptions)
@@ -176,22 +179,52 @@ class UserRepositoryImpl @Inject constructor(
     }
     
     // Device Keys
+    override suspend fun getDevices(): Result<List<Device>> {
+        return try {
+            val locale = getLocale()
+            val profileId = preferencesManager.profileId.first()
+                ?: return Result.failure(Exception("No profile selected"))
+            val response = api.getAccountDevices(profileId.toString(), locale)
+            if (response.isSuccessful && response.body() != null) {
+                val devices = (response.body()!!.data ?: emptyList()).map { dto ->
+                    Device(
+                        id = dto.id,
+                        name = dto.name ?: "Unknown Device",
+                        platform = dto.platform,
+                        browser = dto.browser,
+                        lastWatched = dto.lastWatched,
+                        isCurrent = dto.isCurrent == 1
+                    )
+                }
+                Result.success(devices)
+            } else {
+                Result.failure(Exception("Failed to fetch devices"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun signOutAllDevices(): Result<Unit> {
+        return try {
+            val locale = getLocale()
+            val profileId = preferencesManager.profileId.first()
+                ?: return Result.failure(Exception("No profile selected"))
+            val response = api.signOutAllDevices(profileId.toString(), locale)
+            if (response.isSuccessful) Result.success(Unit)
+            else Result.failure(Exception("Failed to sign out devices"))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     override suspend fun getDeviceKeys(): Result<List<DeviceKey>> {
         return try {
             val locale = getLocale()
             val response = api.getDeviceKeys(locale)
             
             if (response.isSuccessful && response.body() != null) {
-                val keys = response.body()!!.data.map { dto ->
-                    DeviceKey(
-                        id = dto.id,
-                        keyCode = dto.keyCode,
-                        deviceName = dto.deviceName,
-                        status = dto.status,
-                        createdAt = dto.createdAt,
-                        expiresAt = dto.expiresAt
-                    )
-                }
+                val keys = (response.body()!!.keys ?: emptyList()).map { it.toDeviceKey() }
                 Result.success(keys)
             } else {
                 Result.failure(Exception("Failed to fetch device keys"))
@@ -200,24 +233,17 @@ class UserRepositoryImpl @Inject constructor(
             Result.failure(e)
         }
     }
-    
+
     override suspend fun generateDeviceKey(deviceName: String): Result<DeviceKey> {
         return try {
             val locale = getLocale()
             val request = mapOf("device_name" to deviceName)
             val response = api.generateDeviceKey(locale, request)
-            
+
             if (response.isSuccessful && response.body() != null) {
-                val dto = response.body()!!.data
-                val key = DeviceKey(
-                    id = dto.id,
-                    keyCode = dto.keyCode,
-                    deviceName = dto.deviceName,
-                    status = dto.status,
-                    createdAt = dto.createdAt,
-                    expiresAt = dto.expiresAt
-                )
-                Result.success(key)
+                val dto = response.body()!!.key ?: response.body()!!.data
+                    ?: return Result.failure(Exception("Failed to generate device key"))
+                Result.success(dto.toDeviceKey())
             } else {
                 Result.failure(Exception("Failed to generate device key"))
             }
@@ -438,6 +464,27 @@ class UserRepositoryImpl @Inject constructor(
         }
     }
     
+    override suspend fun requestPersonalInfo(): Result<String?> {
+        return try {
+            val locale = getLocale()
+            val profileId = preferencesManager.profileId.first()
+                ?: return Result.failure(Exception("Profile ID not found"))
+            val response = api.requestPersonalInfo(profileId.toString(), locale)
+            if (response.isSuccessful && response.body() != null) {
+                val body = response.body()!!
+                if (body.status?.contains("success", ignoreCase = true) == true) {
+                    Result.success(body.data?.estimatedTime)
+                } else {
+                    Result.failure(Exception(body.message ?: "Failed to request personal information"))
+                }
+            } else {
+                Result.failure(Exception(response.message() ?: "Failed to request personal information"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     // Watch Progress
     override suspend fun getWatchProgress(movieId: Int): Result<Long> {
         return try {
@@ -490,3 +537,16 @@ class UserRepositoryImpl @Inject constructor(
         }
     }
 }
+
+private fun com.moreplex.moreplexplus.data.remote.dto.device.DeviceKeyDto.toDeviceKey(): DeviceKey =
+    DeviceKey(
+        id = id,
+        apiKey = apiKey ?: "",
+        deviceName = deviceName,
+        deviceType = deviceType,
+        isActive = isActive ?: true,
+        requestCount = requestCount ?: 0,
+        lastUsedAt = lastUsedAt,
+        createdAt = createdAt,
+        expiresAt = expiresAt
+    )

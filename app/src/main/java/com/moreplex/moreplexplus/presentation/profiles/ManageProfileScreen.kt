@@ -1,5 +1,8 @@
 package com.moreplex.moreplexplus.presentation.profiles
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,13 +23,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import coil.compose.AsyncImage
 import com.moreplex.moreplexplus.domain.model.Profile
+import com.moreplex.moreplexplus.core.i18n.tr
 
 data class ProfileLanguage(
     val code: String,
@@ -57,21 +65,65 @@ val languages = listOf(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ManageProfileScreen(
-    profile: Profile? = null,
-    onSave: (String, String) -> Unit,
-    onDelete: (() -> Unit)? = null,
-    onNavigateBack: () -> Unit
+    profileId: Int? = null,
+    onSuccess: () -> Unit,
+    onNavigateBack: () -> Unit,
+    viewModel: ManageProfileViewModel = hiltViewModel()
 ) {
-    var profileName by remember { mutableStateOf(profile?.name ?: "") }
+    val context = LocalContext.current
+    val state by viewModel.state.collectAsState()
+    val browseViewModel: BrowseProfilesViewModel = hiltViewModel()
+    val browseState by browseViewModel.state.collectAsState()
+    
+    // Find profile if editing
+    val profile = remember(profileId, browseState.profiles) {
+        profileId?.let { id ->
+            browseState.profiles.find { it.id == id }
+        }
+    }
+    
+    var profileName by remember(profile) { mutableStateOf(profile?.name ?: "") }
     var selectedLanguage by remember { mutableStateOf("en") }
     var expandedLanguage by remember { mutableStateOf(false) }
+    var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
     val isEditMode = profile != null
     val scrollState = rememberScrollState()
+    
+    // Load profiles if editing
+    LaunchedEffect(profileId) {
+        if (profileId != null) {
+        }
+    }
+    
+    // Image picker launcher
+    val imagePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        uri?.let {
+            selectedImageUri = it
+        }
+    }
+    
+    // Handle success
+    LaunchedEffect(state.success) {
+        if (state.success) {
+            viewModel.resetState()
+            browseViewModel.loadProfiles() // Reload profiles list
+            onSuccess()
+        }
+    }
+    
+    // Show error
+    state.error?.let { error ->
+        LaunchedEffect(error) {
+            // TODO: Show snackbar or toast
+        }
+    }
     
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF030c1f))
+            .background(Color.Black)
     ) {
         Column(
             modifier = Modifier
@@ -80,10 +132,30 @@ fun ManageProfileScreen(
                 .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(modifier = Modifier.height(32.dp))
+            // Back button
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    onClick = onNavigateBack,
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.ArrowBack,
+                        contentDescription = tr("back"),
+                        tint = Color.White,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
+            
+            Spacer(modifier = Modifier.height(16.dp))
             
             Text(
-                text = if (isEditMode) "Edit Profile" else "New Profile",
+                text = if (isEditMode) tr("edit_profile") else tr("new_profile"),
                 fontSize = 40.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = Color.White,
@@ -100,17 +172,21 @@ fun ManageProfileScreen(
                         .size(160.dp)
                         .clip(CircleShape)
                         .background(Color(0xFF808080))
-                        .clickable { },
+                        .clickable { imagePickerLauncher.launch("image/*") },
                     contentAlignment = Alignment.Center
                 ) {
-                    if (profileName.isNotEmpty()) {
-                        Text(
-                            text = profileName.first().toString().uppercase(),
-                            fontSize = 64.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                    }
+                    AsyncImage(
+                        model = coil.request.ImageRequest.Builder(LocalContext.current)
+                            .data(selectedImageUri ?: profile?.picture?.takeIf { it.isNotEmpty() })
+                            .crossfade(true)
+                            .placeholder(com.moreplex.moreplexplus.R.drawable.default_user)
+                            .error(com.moreplex.moreplexplus.R.drawable.default_user)
+                            .fallback(com.moreplex.moreplexplus.R.drawable.default_user)
+                            .build(),
+                        contentDescription = tr("profile_picture"),
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
                 }
                 
                 Box(
@@ -124,7 +200,7 @@ fun ManageProfileScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Default.CameraAlt,
-                        contentDescription = "Change Picture",
+                        contentDescription = tr("change_picture"),
                         tint = Color.White,
                         modifier = Modifier.size(24.dp)
                     )
@@ -140,7 +216,7 @@ fun ManageProfileScreen(
                     .padding(horizontal = 16.dp)
             ) {
                 Text(
-                    text = "User name",
+                    text = tr("name"),
                     fontSize = 14.sp,
                     color = Color(0xFFA7ADB7)
                 )
@@ -150,7 +226,7 @@ fun ManageProfileScreen(
                 OutlinedTextField(
                     value = profileName,
                     onValueChange = { profileName = it },
-                    placeholder = { Text("Username", color = Color(0xFFA7ADB7)) },
+                    placeholder = { Text(tr("name"), color = Color(0xFFA7ADB7)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(
@@ -171,7 +247,7 @@ fun ManageProfileScreen(
                 Spacer(modifier = Modifier.height(24.dp))
                 
                 Text(
-                    text = "Language",
+                    text = tr("language"),
                     fontSize = 14.sp,
                     color = Color(0xFFA7ADB7)
                 )
@@ -183,7 +259,7 @@ fun ManageProfileScreen(
                     onExpandedChange = { expandedLanguage = !expandedLanguage }
                 ) {
                     OutlinedTextField(
-                        value = languages.find { it.code == selectedLanguage }?.name ?: "Select your language",
+                        value = languages.find { it.code == selectedLanguage }?.name ?: tr("select_language"),
                         onValueChange = { },
                         readOnly = true,
                         modifier = Modifier
@@ -230,11 +306,28 @@ fun ManageProfileScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Button(
-                        onClick = { if (profileName.isNotBlank()) onSave(profileName, selectedLanguage) },
+                        onClick = {
+                            if (profileName.isNotBlank()) {
+                                if (isEditMode && profile != null) {
+                                    viewModel.updateProfile(
+                                        id = profile.id,
+                                        name = profileName,
+                                        language = selectedLanguage,
+                                        pictureUri = selectedImageUri
+                                    )
+                                } else {
+                                    viewModel.createProfile(
+                                        name = profileName,
+                                        language = selectedLanguage,
+                                        pictureUri = selectedImageUri
+                                    )
+                                }
+                            }
+                        },
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp),
-                        enabled = profileName.isNotBlank(),
+                        enabled = profileName.isNotBlank() && !state.isLoading,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color(0xFFE50914),
                             contentColor = Color.White,
@@ -243,36 +336,33 @@ fun ManageProfileScreen(
                         ),
                         shape = RoundedCornerShape(4.dp)
                     ) {
-                        Text("Save", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        if (state.isLoading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(24.dp),
+                                color = Color.White,
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Text(tr("save"), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                     
-                    OutlinedButton(
-                        onClick = onNavigateBack,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = Color.White
-                        ),
-                        border = androidx.compose.foundation.BorderStroke(2.dp, Color.White),
-                        shape = RoundedCornerShape(4.dp)
-                    ) {
-                        Text("Cancel", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    }
-                    
-                    if (isEditMode && onDelete != null) {
+                    if (isEditMode && profile != null) {
                         OutlinedButton(
-                            onClick = onDelete,
+                            onClick = {
+                                viewModel.deleteProfile(profile.id)
+                            },
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp),
+                            enabled = !state.isLoading,
                             colors = ButtonDefaults.outlinedButtonColors(
                                 contentColor = Color.White
                             ),
                             border = androidx.compose.foundation.BorderStroke(2.dp, Color.White),
                             shape = RoundedCornerShape(4.dp)
                         ) {
-                            Text("Delete Profile", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            Text(tr("delete_profile"), fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }

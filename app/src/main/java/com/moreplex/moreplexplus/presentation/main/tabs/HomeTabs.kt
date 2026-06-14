@@ -31,7 +31,14 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
+import com.moreplex.moreplexplus.domain.model.AdBanner
 import com.moreplex.moreplexplus.domain.model.Movie
+import com.moreplex.moreplexplus.core.i18n.tr
 import com.moreplex.moreplexplus.presentation.components.MovieDetailBottomSheet
 import com.moreplex.moreplexplus.presentation.home.HomeViewModel
 import com.moreplex.moreplexplus.presentation.home.components.CategoryGridSection
@@ -49,19 +56,27 @@ fun HomeTab(
     onNavigateToCategory: (String, String) -> Unit = { _, _ -> },
     onNavigateToPlayer: (String) -> Unit = {},
     onMovieDetailClick: (String) -> Unit = {},
+    onBackToDashboard: (() -> Unit)? = null,
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val scrollState = rememberScrollState()
+    val context = androidx.compose.ui.platform.LocalContext.current
     var selectedMovie by remember { mutableStateOf<Movie?>(null) }
     var showBottomSheet by remember { mutableStateOf(false) }
 
-    // Check if profile is selected
     LaunchedEffect(Unit) {
         viewModel.checkProfileSelected { hasProfile ->
             if (!hasProfile) {
                 onNavigateToBrowseProfiles()
             }
+        }
+    }
+
+    LaunchedEffect(uiState.listActionMessage) {
+        uiState.listActionMessage?.let { msg ->
+            android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
+            viewModel.clearListActionMessage()
         }
     }
 
@@ -81,6 +96,28 @@ fun HomeTab(
         }
     }
 
+    Column(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+        // Title + back-arrow header (matches the Buy Airtime/Data screens).
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color.Black)
+                .statusBarsPadding()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (onBackToDashboard != null) {
+                androidx.compose.material3.IconButton(
+                    onClick = { onBackToDashboard() },
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White, modifier = Modifier.size(24.dp))
+                }
+                Spacer(modifier = Modifier.width(4.dp))
+            }
+            Text(tr("movies"), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -94,6 +131,8 @@ fun HomeTab(
             MovieSlider(
                 movies = uiState.featuredMovies,
                 continueWatchingMovies = uiState.continueWatching.map { it.movie.slug },
+                likedMovies = uiState.likedMovies,
+                likeCounts = uiState.likeCounts,
                 modifier = Modifier.fillMaxWidth(),
                 onMovieClick = { movie ->
                     selectedMovie = movie
@@ -102,16 +141,52 @@ fun HomeTab(
                 onWatchClick = { movie ->
                     onNavigateToPlayer(movie.slug)
                 },
+                onMoreDetailsClick = { movie ->
+                    onMovieDetailClick(movie.slug)
+                },
                 onAddToListClick = { movie ->
-                    // TODO: Implement add to list functionality
-                    android.util.Log.d("HomeTab", "Add to list: ${movie.title}")
+                    viewModel.addToMyList(movie)
+                },
+                onLikeClick = { movie, _ ->
+                    viewModel.toggleLike(movie)
                 }
             )
         }
         
+        // Promotional Ad Banner (matches frontend placement after hero slider)
+        if (uiState.adBanners.isNotEmpty()) {
+            AdBannerSection(
+                banner = uiState.adBanners.first(),
+                onBannerClick = { targetUrl ->
+                    val slug = extractMovieSlug(targetUrl)
+                    if (slug != null) onMovieDetailClick(slug)
+                }
+            )
+        }
+
+        // Coming Soon Section - Show skeleton, loading, or content
+        when {
+            uiState.isLoadingComingSoon -> {
+                MovieSectionSkeleton(title = tr("coming_soon"))
+            }
+            uiState.comingSoonMovies.isNotEmpty() -> {
+                MovieSection(
+                    title = tr("coming_soon"),
+                    movies = uiState.comingSoonMovies,
+                    onMovieClick = { movie ->
+                        selectedMovie = movie
+                        showBottomSheet = true
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    showComingSoonBadge = false
+                )
+            }
+            // Loaded but empty → show nothing (no endless skeleton).
+        }
+        
         // Continue Watching Section - Always show if loading or has data
         if (uiState.isLoadingContinueWatching) {
-            MovieSectionSkeleton(title = "Continue Watching")
+            MovieSectionSkeleton(title = tr("continue_watching"))
         } else if (uiState.continueWatching.isNotEmpty()) {
             ContinueWatchingSection(
                 continueWatching = uiState.continueWatching,
@@ -123,33 +198,10 @@ fun HomeTab(
             )
         }
         
-        // Coming Soon Section - Show skeleton, loading, or content
-        when {
-            uiState.isLoadingComingSoon -> {
-                MovieSectionSkeleton(title = "Coming Soon")
-            }
-            uiState.comingSoonMovies.isNotEmpty() -> {
-                MovieSection(
-                    title = "Coming Soon",
-                    movies = uiState.comingSoonMovies,
-                    onMovieClick = { movie ->
-                        selectedMovie = movie
-                        showBottomSheet = true
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    showComingSoonBadge = false
-                )
-            }
-            else -> {
-                // Show placeholder skeleton to indicate content will load
-                MovieSectionSkeleton(title = "Coming Soon")
-            }
-        }
-        
         // Most Watched Section - Show skeleton, loading, or content
         when {
             uiState.isLoadingMostWatched -> {
-                MovieSectionSkeleton(title = "Most Watched")
+                MovieSectionSkeleton(title = tr("most_watched_movies"))
             }
             uiState.mostWatchedMovies.isNotEmpty() -> {
                 MostWatchedSection(
@@ -163,16 +215,16 @@ fun HomeTab(
             }
             else -> {
                 // Show placeholder skeleton to indicate content will load
-                MovieSectionSkeleton(title = "Most Watched")
+                MovieSectionSkeleton(title = tr("most_watched_movies"))
             }
         }
         
         // Recent Movies Section - Always show if loading or has data
         if (uiState.isLoadingRecent) {
-            MovieSectionSkeleton(title = "Recent Movies")
+            MovieSectionSkeleton(title = tr("recent_movies"))
         } else if (uiState.recentMovies.isNotEmpty()) {
             MovieSection(
-                title = "Recent Movies",
+                title = tr("recent_movies"),
                 movies = uiState.recentMovies,
                 onMovieClick = { movie ->
                     selectedMovie = movie
@@ -231,17 +283,19 @@ fun HomeTab(
                 Button(
                     onClick = { viewModel.retry() },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFE50914)
+                        containerColor = Color(0xFFE50914),
+                        contentColor = Color.White
                     )
                 ) {
-                    Text("Retry")
+                    Text("Retry", color = androidx.compose.ui.graphics.Color.White)
                 }
             }
         }
         
         Spacer(modifier = Modifier.height(100.dp))
     }
-    
+    }
+
     // Movie Detail Bottom Sheet
     if (showBottomSheet && selectedMovie != null) {
         MovieDetailBottomSheet(
@@ -265,11 +319,15 @@ fun HomeTab(
 @Composable
 fun SearchTab(
     onNavigateToPlayer: (String) -> Unit = {},
-    onMovieDetailClick: (String) -> Unit = {}
+    onMovieDetailClick: (String) -> Unit = {},
+    onNavigateToAirtime: () -> Unit = {},
+    onNavigateToData: () -> Unit = {}
 ) {
     com.moreplex.moreplexplus.presentation.search.SearchScreen(
         onNavigateToPlayer = onNavigateToPlayer,
-        onMovieDetailClick = onMovieDetailClick
+        onMovieDetailClick = onMovieDetailClick,
+        onNavigateToAirtime = onNavigateToAirtime,
+        onNavigateToData = onNavigateToData
     )
 }
 
@@ -288,10 +346,12 @@ fun CategoriesTab(
 
 @Composable
 fun LiveTVTab(
-    onChannelClick: (com.moreplex.moreplexplus.domain.model.LiveChannel) -> Unit = {}
+    onChannelClick: (com.moreplex.moreplexplus.domain.model.LiveChannel) -> Unit = {},
+    onBack: () -> Unit = {}
 ) {
     com.moreplex.moreplexplus.presentation.livetv.LiveTVScreen(
-        onChannelClick = onChannelClick
+        onChannelClick = onChannelClick,
+        onBackClick = onBack
     )
 }
 
@@ -341,4 +401,40 @@ fun MoreTab(
             )
         }
     }
+}
+
+@Composable
+private fun AdBannerSection(
+    banner: AdBanner,
+    onBannerClick: (String) -> Unit
+) {
+    if (banner.imageUrl.isNullOrBlank()) return
+    AsyncImage(
+        model = banner.imageUrl,
+        contentDescription = banner.title ?: "Promotion",
+        contentScale = ContentScale.Crop,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .height(140.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable {
+                if (!banner.targetUrl.isNullOrBlank()) onBannerClick(banner.targetUrl)
+            }
+    )
+}
+
+// Extract a movie slug from a banner target URL like "/movies/{slug}" or "/watch/{slug}"
+private fun extractMovieSlug(targetUrl: String): String? {
+    val patterns = listOf("/movies/", "/watch/")
+    for (p in patterns) {
+        val idx = targetUrl.indexOf(p)
+        if (idx >= 0) {
+            return targetUrl.substring(idx + p.length)
+                .substringBefore('?')
+                .substringBefore('/')
+                .takeIf { it.isNotBlank() }
+        }
+    }
+    return null
 }

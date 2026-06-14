@@ -1,16 +1,22 @@
 package com.moreplex.moreplexplus.presentation.components
 
+import com.moreplex.moreplexplus.core.i18n.tr
+
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.VolumeOff
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -73,9 +79,7 @@ fun MovieDetailBottomSheet(
                 movie = movie,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(280.dp)
-                    .padding(horizontal = 16.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .aspectRatio(16f / 9f)
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -107,9 +111,9 @@ fun MovieDetailBottomSheet(
                     .padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Release Date
+                // Release Date (Year only)
                 if (movie.releaseDate != null) {
-                    MetadataChip(text = movie.releaseDate)
+                    MetadataChip(text = movie.releaseDate.take(4))
                 }
 
                 // Duration
@@ -148,7 +152,7 @@ fun MovieDetailBottomSheet(
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Text(
-                            text = "Coming Soon",
+                            text = tr("coming_soon"),
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
@@ -205,7 +209,7 @@ fun MovieDetailBottomSheet(
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
                 ) {
                     Text(
-                        text = "More Details",
+                        text = tr("more_details"),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1
@@ -221,7 +225,7 @@ fun MovieDetailBottomSheet(
                     modifier = Modifier.padding(horizontal = 16.dp)
                 ) {
                     Text(
-                        text = "Synopsis",
+                        text = tr("Overview"),
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
@@ -317,43 +321,58 @@ private fun TrailerVideoPlayer(
 ) {
     val context = LocalContext.current
     var showThumbnail by remember { mutableStateOf(true) }
-    var isPlayerReady by remember { mutableStateOf(false) }
+    var isPlaying by remember { mutableStateOf(false) }
+    var isMuted by remember { mutableStateOf(false) }
+    var showControls by remember { mutableStateOf(false) }
     
     // Create ExoPlayer instance
     val exoPlayer = remember {
         ExoPlayer.Builder(context).build().apply {
-            // Set video URL (trailer URL from movie object)
             movie.trailerUrl?.let { trailerUrl ->
                 setMediaItem(MediaItem.fromUri(trailerUrl))
                 prepare()
-                playWhenReady = false // Don't play immediately
-                repeatMode = Player.REPEAT_MODE_ONE // Loop the trailer
-                volume = 1f // Enable sound
+                playWhenReady = false
+                repeatMode = Player.REPEAT_MODE_ONE
+                volume = 1f
             }
         }
     }
     
     // Auto-play after 3 seconds
     LaunchedEffect(Unit) {
-        delay(3000) // Wait 3 seconds
+        delay(3000)
         showThumbnail = false
         exoPlayer.playWhenReady = true
+        isPlaying = true
     }
     
-    // Cleanup when composable is disposed
+    // Auto-hide controls after 3 seconds
+    LaunchedEffect(showControls) {
+        if (showControls) {
+            delay(3000)
+            showControls = false
+        }
+    }
+    
     DisposableEffect(Unit) {
         onDispose {
             exoPlayer.release()
         }
     }
     
-    Box(modifier = modifier.background(Color(0xFF1A1A1A))) {
+    Box(
+        modifier = modifier
+            .background(Color(0xFF1A1A1A))
+            .clickable {
+                showControls = !showControls
+            }
+    ) {
         // Video Player
         AndroidView(
             factory = { ctx ->
                 PlayerView(ctx).apply {
                     player = exoPlayer
-                    useController = false // Hide controls
+                    useController = false
                     layoutParams = FrameLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT
@@ -363,14 +382,13 @@ private fun TrailerVideoPlayer(
             modifier = Modifier.fillMaxSize()
         )
         
-        // Thumbnail overlay (shows for first 3 seconds)
+        // Thumbnail overlay
         if (showThumbnail) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color.Black)
             ) {
-                // Featured Image as thumbnail
                 if (movie.featuredImagePath != null) {
                     AsyncImage(
                         model = movie.featuredImagePath,
@@ -387,7 +405,6 @@ private fun TrailerVideoPlayer(
                     )
                 }
                 
-                // Play overlay indicator
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -408,6 +425,58 @@ private fun TrailerVideoPlayer(
                                 .padding(16.dp)
                         )
                     }
+                }
+            }
+        }
+        
+        // Playback Controls (auto-hide)
+        if (showControls && !showThumbnail) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.3f))
+            ) {
+                // Play/Pause Button (Center)
+                IconButton(
+                    onClick = {
+                        if (isPlaying) {
+                            exoPlayer.pause()
+                            isPlaying = false
+                        } else {
+                            exoPlayer.play()
+                            isPlaying = true
+                        }
+                    },
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size(64.dp)
+                        .background(Color.White.copy(alpha = 0.9f), CircleShape)
+                ) {
+                    Icon(
+                        imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = if (isPlaying) "Pause" else "Play",
+                        tint = Color.Black,
+                        modifier = Modifier.size(32.dp)
+                    )
+                }
+                
+                // Volume/Mute Button (Bottom Right)
+                IconButton(
+                    onClick = {
+                        isMuted = !isMuted
+                        exoPlayer.volume = if (isMuted) 0f else 1f
+                    },
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(16.dp)
+                        .background(Color.Black.copy(alpha = 0.6f), CircleShape)
+                ) {
+                    Icon(
+                        imageVector = if (isMuted) Icons.Default.VolumeOff else Icons.Default.VolumeUp,
+                        contentDescription = if (isMuted) "Unmute" else "Mute",
+                        tint = Color.White,
+                        modifier = Modifier.size(24.dp)
+                    )
                 }
             }
         }

@@ -14,8 +14,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.moreplex.moreplexplus.presentation.components.ThreeDotsLoader
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.moreplex.moreplexplus.ui.theme.PoppinsFontFamily
+import com.moreplex.moreplexplus.core.i18n.tr
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,10 +80,14 @@ fun DeviceKeysScreen(
         ) {
             when {
                 uiState.isLoading -> {
-                    CircularProgressIndicator(
-                        modifier = Modifier.align(Alignment.Center),
-                        color = Color(0xFFE50914)
-                    )
+                    Box(
+                        modifier = Modifier.align(Alignment.Center)
+                    ) {
+                        ThreeDotsLoader(
+                            dotSize = 12.dp,
+                            dotColor = Color(0xFFE50914)
+                        )
+                    }
                 }
                 uiState.error != null -> {
                     Column(
@@ -101,7 +107,7 @@ fun DeviceKeysScreen(
                                 containerColor = Color(0xFFE50914)
                             )
                         ) {
-                            Text("Retry")
+                            Text(tr("retry"), color = androidx.compose.ui.graphics.Color.White)
                         }
                     }
                 }
@@ -160,20 +166,20 @@ private fun DeviceKeyCard(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = deviceKey.keyCode,
+                        text = deviceKey.apiKey,
                         fontSize = 14.sp,
                         fontFamily = PoppinsFontFamily,
                         fontWeight = FontWeight.Medium,
                         color = Color(0xFFE50914)
                     )
                 }
-                
+
                 Surface(
-                    color = Color(0xFF10B981),
+                    color = if (deviceKey.isActive) Color(0xFF10B981) else Color(0xFF6B7280),
                     shape = RoundedCornerShape(20.dp)
                 ) {
                     Text(
-                        text = deviceKey.status,
+                        text = if (deviceKey.isActive) "Active" else "Inactive",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Color.White,
@@ -199,7 +205,7 @@ private fun DeviceKeyCard(
                         color = Color.Gray
                     )
                     Text(
-                        text = deviceKey.createdAt,
+                        text = deviceKey.createdAt ?: "—",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Color.White

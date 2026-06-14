@@ -6,6 +6,7 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".MoreplexApplication"
@@ -35,8 +36,37 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
             android:theme="@style/Theme.MoreplexPlus"
             android:windowBackground="@color/black" />
+
+        <!-- Airtime/Data payment webview (MoreplexPay) -->
+        <activity
+            android:name=".presentation.payment.PaymentWebViewActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:theme="@style/Theme.MoreplexPlus"
+            android:windowBackground="@color/black" />
+
+        <!-- OPay native SDK checkout (subscription payments for Nigerian users) -->
+        <activity
+            android:name=".presentation.payment.OPayPaymentActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:theme="@style/Theme.MoreplexPlus" />
+
+        <!-- Firebase Cloud Messaging service (dormant until google-services.json is added) -->
+        <service
+            android:name=".fcm.MoreplexMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="moreplex_default" />
     </application>
 
 </manifest>

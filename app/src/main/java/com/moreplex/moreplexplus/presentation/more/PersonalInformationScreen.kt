@@ -20,8 +20,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.moreplex.moreplexplus.presentation.components.ThreeDotsLoader
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.rememberAsyncImagePainter
+import com.moreplex.moreplexplus.core.i18n.tr
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,7 +40,9 @@ fun PersonalInformationScreen(
                 title = {
                     Text(
                         text = if (selectedProfile != null) "Edit Profile" else "Personal Information",
-                        color = Color.White
+                        color = Color.White,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
                     )
                 },
                 navigationIcon = {
@@ -87,10 +91,14 @@ fun PersonalInformationScreen(
                     activeProfileId = uiState.activeProfileId,
                     isLoading = uiState.isLoading,
                     error = uiState.error,
+                    isRequestingInfo = uiState.isRequestingInfo,
+                    infoRequestSent = uiState.infoRequestSent,
+                    estimatedTime = uiState.estimatedTime,
                     onProfileClick = { profile ->
                         selectedProfile = profile
                     },
-                    onRetry = { viewModel.loadProfiles() }
+                    onRetry = { viewModel.loadProfiles() },
+                    onRequestInfo = { viewModel.requestPersonalInfo() }
                 )
             }
             
@@ -111,8 +119,12 @@ private fun ProfilesList(
     activeProfileId: String?,
     isLoading: Boolean,
     error: String?,
+    isRequestingInfo: Boolean,
+    infoRequestSent: Boolean,
+    estimatedTime: String?,
     onProfileClick: (com.moreplex.moreplexplus.domain.model.Profile) -> Unit,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    onRequestInfo: () -> Unit
 ) {
     when {
         isLoading -> {
@@ -120,7 +132,10 @@ private fun ProfilesList(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator(color = Color(0xFFE50914))
+                ThreeDotsLoader(
+                    dotSize = 12.dp,
+                    dotColor = Color(0xFFE50914)
+                )
             }
             return
         }
@@ -144,7 +159,7 @@ private fun ProfilesList(
                             containerColor = Color(0xFFE50914)
                         )
                     ) {
-                        Text("Retry")
+                        Text(tr("retry"), color = androidx.compose.ui.graphics.Color.White)
                     }
                 }
             }
@@ -155,8 +170,8 @@ private fun ProfilesList(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         items(profiles) { profile ->
             ProfileCard(
@@ -164,6 +179,89 @@ private fun ProfilesList(
                 isActive = profile.id.toString() == activeProfileId,
                 onClick = { onProfileClick(profile) }
             )
+        }
+
+        item {
+            Spacer(modifier = Modifier.height(8.dp))
+            PersonalInfoAccessCard(
+                isRequesting = isRequestingInfo,
+                requestSent = infoRequestSent,
+                estimatedTime = estimatedTime,
+                onRequestInfo = onRequestInfo
+            )
+        }
+    }
+}
+
+@Composable
+private fun PersonalInfoAccessCard(
+    isRequesting: Boolean,
+    requestSent: Boolean,
+    estimatedTime: String?,
+    onRequestInfo: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = Color(0xFF1A1A1A),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            if (requestSent) {
+                Text(
+                    text = "Check your email",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "We have sent you an email with a copy of your information.",
+                    fontSize = 12.sp,
+                    color = Color.Gray,
+                    lineHeight = 16.sp
+                )
+                if (estimatedTime != null) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Estimated time to process: $estimatedTime",
+                        fontSize = 11.sp,
+                        color = Color.Gray
+                    )
+                }
+            } else {
+                Text(
+                    text = "Request a copy of your information",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "The download will include a copy of your viewing activity on Moreplex.",
+                    fontSize = 12.sp,
+                    color = Color.Gray,
+                    lineHeight = 16.sp
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Button(
+                    onClick = onRequestInfo,
+                    enabled = !isRequesting,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFE50914),
+                        disabledContainerColor = Color(0xFFE50914).copy(alpha = 0.5f)
+                    ),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    if (isRequesting) {
+                        ThreeDotsLoader(dotSize = 8.dp, dotColor = Color.White)
+                    } else {
+                        Text(text = tr("request"), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    }
+                }
+            }
         }
     }
 }
@@ -184,9 +282,9 @@ private fun ProfileCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Profile Image
             if (profile.picture != null) {
@@ -194,13 +292,13 @@ private fun ProfileCard(
                     painter = rememberAsyncImagePainter(profile.picture),
                     contentDescription = profile.name,
                     modifier = Modifier
-                        .size(64.dp)
+                        .size(48.dp)
                         .clip(CircleShape),
                     contentScale = ContentScale.Crop
                 )
             } else {
                 Surface(
-                    modifier = Modifier.size(64.dp),
+                    modifier = Modifier.size(48.dp),
                     shape = CircleShape,
                     color = Color(0xFF2A2A2A)
                 ) {
@@ -208,31 +306,32 @@ private fun ProfileCard(
                         imageVector = Icons.Default.Person,
                         contentDescription = null,
                         tint = Color.White,
-                        modifier = Modifier.padding(16.dp)
+                        modifier = Modifier.padding(12.dp)
                     )
                 }
             }
-            
+
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = profile.name,
-                    fontSize = 18.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = Color.White
                 )
                 if (isActive) {
                     Text(
                         text = "Current Profile",
-                        fontSize = 12.sp,
+                        fontSize = 11.sp,
                         color = Color(0xFFE50914)
                     )
                 }
             }
-            
+
             Icon(
                 imageVector = Icons.Default.ChevronRight,
                 contentDescription = null,
-                tint = Color.Gray
+                tint = Color.Gray,
+                modifier = Modifier.size(20.dp)
             )
         }
     }
@@ -248,18 +347,18 @@ private fun ProfileEditForm(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // Profile Image
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 16.dp),
+                .padding(vertical = 10.dp),
             contentAlignment = Alignment.Center
         ) {
             Surface(
-                modifier = Modifier.size(100.dp),
+                modifier = Modifier.size(80.dp),
                 shape = CircleShape,
                 color = Color(0xFF2A2A2A)
             ) {
@@ -267,27 +366,27 @@ private fun ProfileEditForm(
                     imageVector = Icons.Default.Person,
                     contentDescription = null,
                     tint = Color.White,
-                    modifier = Modifier.padding(24.dp)
+                    modifier = Modifier.padding(18.dp)
                 )
             }
         }
-        
+
         Text(
             text = "Change Picture",
-            fontSize = 14.sp,
+            fontSize = 13.sp,
             color = Color(0xFFE50914),
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
                 .clickable { /* TODO: Change picture */ }
         )
-        
-        Spacer(modifier = Modifier.height(16.dp))
+
+        Spacer(modifier = Modifier.height(10.dp))
         
         // Name Field
         OutlinedTextField(
             value = name,
             onValueChange = { name = it },
-            label = { Text("Profile Name", color = Color.Gray) },
+            label = { Text(tr("profile_name"), color = Color.Gray) },
             modifier = Modifier.fillMaxWidth(),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = Color.White,
@@ -305,7 +404,7 @@ private fun ProfileEditForm(
             onClick = { onSave(name) },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp),
+                .height(48.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = Color(0xFFE50914)
             ),
@@ -313,7 +412,7 @@ private fun ProfileEditForm(
         ) {
             Text(
                 text = "Save Changes",
-                fontSize = 16.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.Bold
             )
         }

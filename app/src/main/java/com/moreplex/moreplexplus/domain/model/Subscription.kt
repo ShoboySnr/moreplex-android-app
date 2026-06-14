@@ -9,15 +9,22 @@ data class Subscription(
     val startDate: String?,
     val endDate: String?,
     val paymentProvider: String?,
-    val createdAt: String
+    val createdAt: String,
+    val packageId: Int? = null,
+    val code: String? = null,
+    val type: String? = null
 ) {
     val isActive: Boolean
         get() = status == 1
-    
+
     val statusText: String
         get() = when (status) {
             1 -> "Active"
-            0 -> "Pending"
+            0 -> "Expired"
             else -> "Inactive"
         }
+
+    // A voucher-activated subscription (package_id == 0 or paid via voucher).
+    val isVoucher: Boolean
+        get() = packageId == 0 || paymentProvider.equals("voucher", ignoreCase = true)
 }

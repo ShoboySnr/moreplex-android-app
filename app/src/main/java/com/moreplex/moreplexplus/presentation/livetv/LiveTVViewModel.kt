@@ -21,9 +21,13 @@ data class LiveTVUiState(
     val currentPage: Int = 1,
     val pagination: ChannelPagination? = null,
     val isLoadingChannels: Boolean = false,
+    val isLoadingMore: Boolean = false,
     val isLoadingCategories: Boolean = false,
     val error: String? = null
-)
+) {
+    val hasMorePages: Boolean
+        get() = pagination?.let { currentPage < it.lastPage } ?: false
+}
 
 @HiltViewModel
 class LiveTVViewModel @Inject constructor(
@@ -47,7 +51,6 @@ class LiveTVViewModel @Inject constructor(
                 when (result) {
                     is Resource.Success -> {
                         val categories = result.data ?: emptyList()
-                        android.util.Log.d("LiveTVViewModel", "Categories loaded: ${categories.size}")
                         _uiState.update { 
                             it.copy(
                                 categories = categories,
@@ -56,7 +59,6 @@ class LiveTVViewModel @Inject constructor(
                         }
                     }
                     is Resource.Error -> {
-                        android.util.Log.e("LiveTVViewModel", "Error loading categories: ${result.message}")
                         _uiState.update { 
                             it.copy(
                                 isLoadingCategories = false,
@@ -75,65 +77,62 @@ class LiveTVViewModel @Inject constructor(
     fun loadChannels(
         category: String? = _uiState.value.selectedCategory,
         page: Int = 1,
-        slug: String? = null
+        slug: String? = null,
+        append: Boolean = false
     ) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoadingChannels = true, error = null) }
-            
-            android.util.Log.d("LiveTVViewModel", "Loading channels - category: $category, page: $page, slug: $slug")
-            
+            _uiState.update {
+                if (append) it.copy(isLoadingMore = true) else it.copy(isLoadingChannels = true, error = null)
+            }
+
             getLiveChannelsUseCase(category, page, slug).collect { result ->
                 when (result) {
                     is Resource.Success -> {
-                        val (channels, pagination) = result.data ?: Pair(emptyList(), null)
-                        android.util.Log.d("LiveTVViewModel", "Channels loaded: ${channels.size}")
-                        
-                        // If slug is provided, set the first channel as selected
-                        val selectedChannel = if (slug != null && channels.isNotEmpty()) {
-                            channels.first()
+                        val (newChannels, pagination) = result.data ?: Pair(emptyList(), null)
+                        val selectedChannel = if (slug != null && newChannels.isNotEmpty()) {
+                            newChannels.first()
                         } else {
                             _uiState.value.selectedChannel
                         }
-                        
-                        _uiState.update { 
+                        _uiState.update {
+                            val merged = if (append) {
+                                val existingIds = it.channels.map { c -> c.id }.toSet()
+                                it.channels + newChannels.filter { c -> c.id !in existingIds }
+                            } else newChannels
                             it.copy(
-                                channels = channels,
+                                channels = merged,
                                 pagination = pagination,
                                 currentPage = page,
                                 selectedChannel = selectedChannel,
-                                isLoadingChannels = false
+                                isLoadingChannels = false,
+                                isLoadingMore = false
                             )
                         }
                     }
                     is Resource.Error -> {
-                        android.util.Log.e("LiveTVViewModel", "Error loading channels: ${result.message}")
-                        _uiState.update { 
-                            it.copy(
-                                isLoadingChannels = false,
-                                error = result.message
-                            )
-                        }
+                        _uiState.update { it.copy(isLoadingChannels = false, isLoadingMore = false, error = result.message) }
                     }
-                    is Resource.Loading -> {
-                        _uiState.update { it.copy(isLoadingChannels = true) }
-                    }
+                    is Resource.Loading -> {}
                 }
             }
         }
     }
 
+    fun loadMoreChannels() {
+        val state = _uiState.value
+        if (state.isLoadingMore || state.isLoadingChannels || !state.hasMorePages) return
+        loadChannels(page = state.currentPage + 1, append = true)
+    }
+
     fun selectChannel(channel: LiveChannel) {
-        android.util.Log.d("LiveTVViewModel", "Channel selected: ${channel.title}")
         _uiState.update { it.copy(selectedChannel = channel) }
     }
 
     fun clearSelectedChannel() {
-        android.util.Log.d("LiveTVViewModel", "Clearing selected channel")
         _uiState.update { it.copy(selectedChannel = null) }
     }
 
     fun filterByCategory(categorySlug: String?) {
-        android.util.Log.d("LiveTVViewModel", "Filtering by category: $categorySlug")
         _uiState.update { it.copy(selectedCategory = categorySlug) }
         loadChannels(category = categorySlug, page = 1)
     }
@@ -146,7 +145,6 @@ class LiveTVViewModel @Inject constructor(
     }
 
     fun retry() {
-        android.util.Log.d("LiveTVViewModel", "Retrying...")
         _uiState.update { it.copy(error = null) }
         loadCategories()
         loadChannels()

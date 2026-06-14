@@ -17,6 +17,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.moreplex.moreplexplus.core.i18n.tr
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -37,7 +38,7 @@ fun ResetPasswordScreen(
                     Text(
                         text = "Reset Password",
                         color = Color.White,
-                        fontSize = 20.sp,
+                        fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
                     )
                 },
@@ -61,9 +62,9 @@ fun ResetPasswordScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(16.dp)
+                .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Info Card
             Surface(
@@ -74,31 +75,31 @@ fun ResetPasswordScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        .padding(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Info,
                         contentDescription = null,
                         tint = Color(0xFF3B82F6),
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                     Text(
                         text = "Your password must be at least 8 characters long and include uppercase, lowercase, numbers, and special characters.",
-                        fontSize = 14.sp,
+                        fontSize = 12.sp,
                         color = Color.White.copy(alpha = 0.8f),
-                        lineHeight = 20.sp
+                        lineHeight = 16.sp
                     )
                 }
             }
-            
-            Spacer(modifier = Modifier.height(8.dp))
+
+            Spacer(modifier = Modifier.height(4.dp))
             
             // Current Password
             OutlinedTextField(
                 value = currentPassword,
                 onValueChange = { currentPassword = it },
-                label = { Text("Current Password", color = Color.Gray) },
+                label = { Text(tr("current_password"), color = Color.Gray) },
                 modifier = Modifier.fillMaxWidth(),
                 visualTransformation = if (showCurrentPassword) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -123,7 +124,7 @@ fun ResetPasswordScreen(
             OutlinedTextField(
                 value = newPassword,
                 onValueChange = { newPassword = it },
-                label = { Text("New Password", color = Color.Gray) },
+                label = { Text(tr("new_password"), color = Color.Gray) },
                 modifier = Modifier.fillMaxWidth(),
                 visualTransformation = if (showNewPassword) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -148,7 +149,7 @@ fun ResetPasswordScreen(
             OutlinedTextField(
                 value = confirmPassword,
                 onValueChange = { confirmPassword = it },
-                label = { Text("Confirm New Password", color = Color.Gray) },
+                label = { Text(tr("confirm_new_password"), color = Color.Gray) },
                 modifier = Modifier.fillMaxWidth(),
                 visualTransformation = if (showConfirmPassword) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -185,19 +186,19 @@ fun ResetPasswordScreen(
                 onClick = { /* TODO: Reset password */ },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp),
+                    .height(48.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color(0xFFE50914)
                 ),
                 shape = RoundedCornerShape(8.dp),
-                enabled = currentPassword.isNotEmpty() && 
-                         newPassword.isNotEmpty() && 
-                         confirmPassword.isNotEmpty() && 
+                enabled = currentPassword.isNotEmpty() &&
+                         newPassword.isNotEmpty() &&
+                         confirmPassword.isNotEmpty() &&
                          newPassword == confirmPassword
             ) {
                 Text(
                     text = "Reset Password",
-                    fontSize = 16.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.Bold
                 )
             }

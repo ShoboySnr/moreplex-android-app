@@ -7,7 +7,10 @@ import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.moreplex.moreplexplus.core.i18n.tr
+import com.moreplex.moreplexplus.presentation.components.ThreeDotsLoader
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -15,7 +18,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -236,18 +241,52 @@ private fun LiveTVPlayerContent(
         )
         
         BackButton(onClick = onBackClick)
-        
+
+        // Channel name + LIVE badge.
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .fillMaxWidth()
+                .padding(top = 14.dp, start = 64.dp, end = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = channel.title,
+                color = Color.White,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                modifier = Modifier.weight(1f)
+            )
+            LiveBadge()
+        }
+
         if (uiState.isBuffering) {
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator(
-                    color = Color(0xFFE50914),
-                    modifier = Modifier.size(48.dp)
+                ThreeDotsLoader(
+                    dotSize = 14.dp,
+                    dotColor = Color(0xFFE50914)
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun LiveBadge() {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        modifier = Modifier
+            .background(Color(0xFFE50914), RoundedCornerShape(50))
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+    ) {
+        Box(modifier = Modifier.size(7.dp).background(Color.White, CircleShape))
+        Text(tr("live"), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -257,9 +296,9 @@ private fun LoadingPlayer() {
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
-        CircularProgressIndicator(
-            color = Color(0xFFE50914),
-            modifier = Modifier.size(48.dp)
+        ThreeDotsLoader(
+            dotSize = 14.dp,
+            dotColor = Color(0xFFE50914)
         )
     }
 }
@@ -285,10 +324,11 @@ private fun ErrorPlayer(
             androidx.compose.material3.Button(
                 onClick = onRetry,
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFFE50914)
+                    containerColor = Color(0xFFE50914),
+                    contentColor = Color.White
                 )
             ) {
-                Text("Retry")
+                Text("Retry", color = androidx.compose.ui.graphics.Color.White)
             }
         }
     }

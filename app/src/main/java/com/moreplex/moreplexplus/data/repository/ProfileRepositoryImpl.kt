@@ -9,6 +9,10 @@ import com.moreplex.moreplexplus.domain.repository.ProfileRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import android.content.Context
+import android.net.Uri
+import android.webkit.MimeTypeMap
+import dagger.hilt.android.qualifiers.ApplicationContext
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
@@ -19,9 +23,37 @@ import java.io.IOException
 import javax.inject.Inject
 
 class ProfileRepositoryImpl @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val api: MoreplexApiService,
     private val preferencesManager: PreferencesManager
 ) : ProfileRepository {
+
+    /**
+     * Builds the multipart "picture" part from the picker's content:// URI (or a file path),
+     * mirroring the web frontend which appends the selected File to FormData.
+     */
+    private fun buildPicturePart(pictureUri: String?): MultipartBody.Part? {
+        if (pictureUri.isNullOrBlank()) return null
+        return try {
+            if (pictureUri.startsWith("content://")) {
+                val uri = Uri.parse(pictureUri)
+                val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
+                val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: "jpg"
+                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: return null
+                val body = bytes.toRequestBody(mime.toMediaTypeOrNull())
+                MultipartBody.Part.createFormData("picture", "picture.$ext", body)
+            } else {
+                val file = File(pictureUri)
+                if (file.exists()) {
+                    val body = file.asRequestBody("image/*".toMediaTypeOrNull())
+                    MultipartBody.Part.createFormData("picture", file.name, body)
+                } else null
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
     
     override suspend fun getProfiles(): Result<List<Profile>> {
         return try {
@@ -57,30 +89,20 @@ class ProfileRepositoryImpl @Inject constructor(
             val locale = preferencesManager.locale.first()
             val nameBody = name.toRequestBody("text/plain".toMediaTypeOrNull())
             val languageBody = language.toRequestBody("text/plain".toMediaTypeOrNull())
-            val picturePart = pictureUri?.let { uri ->
-                val file = File(uri)
-                if (file.exists()) {
-                    val requestFile = file.asRequestBody("image/*".toMediaTypeOrNull())
-                    MultipartBody.Part.createFormData("picture", file.name, requestFile)
-                } else null
-            }
-            
+            val picturePart = buildPicturePart(pictureUri)
+
             val response = api.createProfile(locale, nameBody, languageBody, picturePart)
             
             if (response.isSuccessful && response.body() != null) {
-                val profilesResponse = response.body()!!
-                if (profilesResponse.data.isNotEmpty()) {
-                    val dto = profilesResponse.data.first()
-                    val profile = Profile(
-                        id = dto.id,
-                        name = dto.name,
-                        picture = dto.picture,
-                        isKids = dto.isKids ?: false
-                    )
-                    Result.success(profile)
-                } else {
-                    Result.failure(Exception("Failed to create profile"))
-                }
+                val profileResponse = response.body()!!
+                val dto = profileResponse.data
+                val profile = Profile(
+                    id = dto.id,
+                    name = dto.name,
+                    picture = dto.picture,
+                    isKids = dto.isKids ?: false
+                )
+                Result.success(profile)
             } else {
                 Result.failure(Exception(response.message() ?: Constants.ErrorMessages.UNKNOWN_ERROR))
             }
@@ -94,30 +116,20 @@ class ProfileRepositoryImpl @Inject constructor(
             val locale = preferencesManager.locale.first()
             val nameBody = name.toRequestBody("text/plain".toMediaTypeOrNull())
             val languageBody = language.toRequestBody("text/plain".toMediaTypeOrNull())
-            val picturePart = pictureUri?.let { uri ->
-                val file = File(uri)
-                if (file.exists()) {
-                    val requestFile = file.asRequestBody("image/*".toMediaTypeOrNull())
-                    MultipartBody.Part.createFormData("picture", file.name, requestFile)
-                } else null
-            }
-            
+            val picturePart = buildPicturePart(pictureUri)
+
             val response = api.updateProfile(id, locale, nameBody, languageBody, picturePart)
             
             if (response.isSuccessful && response.body() != null) {
-                val profilesResponse = response.body()!!
-                if (profilesResponse.data.isNotEmpty()) {
-                    val dto = profilesResponse.data.first()
-                    val profile = Profile(
-                        id = dto.id,
-                        name = dto.name,
-                        picture = dto.picture,
-                        isKids = dto.isKids ?: false
-                    )
-                    Result.success(profile)
-                } else {
-                    Result.failure(Exception("Failed to update profile"))
-                }
+                val profileResponse = response.body()!!
+                val dto = profileResponse.data
+                val profile = Profile(
+                    id = dto.id,
+                    name = dto.name,
+                    picture = dto.picture,
+                    isKids = dto.isKids ?: false
+                )
+                Result.success(profile)
             } else {
                 Result.failure(Exception(response.message() ?: Constants.ErrorMessages.UNKNOWN_ERROR))
             }
@@ -159,6 +171,23 @@ class ProfileRepositoryImpl @Inject constructor(
             emit(Resource.Error(Constants.ErrorMessages.NETWORK_ERROR))
         } catch (e: Exception) {
             emit(Resource.Error(e.localizedMessage ?: Constants.ErrorMessages.UNKNOWN_ERROR))
+        }
+    }
+
+    override suspend fun checkDeviceLimit(profileId: String): Result<Boolean> {
+        // The endpoint returns HTTP 200 when a device can be added and HTTP 403
+        // ("Device limit reached") when it can't (404 means no restriction is set).
+        return try {
+            val locale = preferencesManager.locale.first()
+            val response = api.checkDeviceLimit(profileId, locale)
+            when {
+                response.isSuccessful -> Result.success(true)   // 200 → limit not reached
+                response.code() == 403 -> Result.success(false) // 403 → limit reached
+                else -> Result.success(true)                     // 404/other → don't block
+            }
+        } catch (e: Exception) {
+            // Don't block the user if the limit check itself fails
+            Result.success(true)
         }
     }
 }

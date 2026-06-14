@@ -5,14 +5,19 @@ import android.widget.FrameLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.VolumeOff
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.navigation.NavController
@@ -28,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.moreplex.moreplexplus.presentation.components.ThreeDotsLoader
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.media3.common.MediaItem
@@ -35,7 +41,12 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
+import com.moreplex.moreplexplus.domain.model.DownloadStatus
+import com.moreplex.moreplexplus.domain.model.Episode
 import com.moreplex.moreplexplus.domain.model.Movie
+import com.moreplex.moreplexplus.domain.model.MovieDownload
+import com.moreplex.moreplexplus.domain.model.Season
+import com.moreplex.moreplexplus.core.i18n.tr
 import com.moreplex.moreplexplus.presentation.components.AppHeader
 import com.moreplex.moreplexplus.presentation.home.components.MovieCard
 
@@ -72,19 +83,39 @@ fun MovieDetailScreen(
                 .padding(paddingValues)
         ) {
             if (uiState.isLoading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.align(Alignment.Center),
-                    color = Color(0xFFE50914)
-                )
+                Box(
+                    modifier = Modifier.align(Alignment.Center)
+                ) {
+                    ThreeDotsLoader(
+                        dotSize = 12.dp,
+                        dotColor = Color(0xFFE50914)
+                    )
+                }
             } else if (uiState.movie != null) {
                 MovieDetailContent(
                     movie = uiState.movie!!,
                     relatedMovies = uiState.relatedMovies,
                     genreMovies = uiState.genreMovies,
+                    seasons = uiState.seasons,
+                    selectedSeasonIndex = uiState.selectedSeasonIndex,
+                    episodes = uiState.episodes,
+                    isLoadingSeasons = uiState.isLoadingSeasons,
+                    isLoadingEpisodes = uiState.isLoadingEpisodes,
+                    isInMyList = uiState.isInMyList,
+                    isTogglingList = uiState.isTogglingList,
+                    isLiked = uiState.isLiked,
+                    likesCount = uiState.likesCount,
+                    isTogglingLike = uiState.isTogglingLike,
+                    onSeasonSelected = { index -> viewModel.selectSeason(index) },
                     onBackClick = onBackClick,
                     onNavigateToPlayer = onNavigateToPlayer,
+                    onNavigateToEpisode = { episode ->
+                        viewModel.cacheEpisode(episode)
+                        onNavigateToPlayer("episode_${episode.id}")
+                    },
                     onMovieClick = onMovieClick,
-                    onAddToList = { /* TODO */ }
+                    onToggleMyList = { viewModel.toggleMyList() },
+                    onToggleLike = { viewModel.toggleLike() }
                 )
             } else if (uiState.error != null) {
             Column(
@@ -119,52 +150,63 @@ private fun MovieDetailContent(
     movie: Movie,
     relatedMovies: List<Movie>,
     genreMovies: List<Movie>,
+    seasons: List<Season>,
+    selectedSeasonIndex: Int,
+    episodes: List<Episode>,
+    isLoadingSeasons: Boolean,
+    isLoadingEpisodes: Boolean,
+    isInMyList: Boolean,
+    isTogglingList: Boolean,
+    isLiked: Boolean,
+    likesCount: Int,
+    isTogglingLike: Boolean,
+    onSeasonSelected: (Int) -> Unit,
     onBackClick: () -> Unit,
     onNavigateToPlayer: (String) -> Unit,
+    onNavigateToEpisode: (Episode) -> Unit,
     onMovieClick: (Movie) -> Unit,
-    onAddToList: () -> Unit
+    onToggleMyList: () -> Unit,
+    onToggleLike: () -> Unit
 ) {
     val scrollState = rememberScrollState()
     
-    Box(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 9f)
+        ) {
+            TrailerPlayer(
+                trailerUrl = movie.trailerUrl,
+                posterUrl = movie.featuredImagePath ?: movie.bannerFullPath
+            )
+            
+            IconButton(
+                onClick = onBackClick,
+                modifier = Modifier
+                    .statusBarsPadding()
+                    .padding(start = 16.dp, top = 2.dp)
+                    .align(Alignment.TopStart)
+                    .background(
+                        color = Color.Black.copy(alpha = 0.5f),
+                        shape = CircleShape
+                    )
+            ) {
+                Icon(
+                    imageVector = Icons.Default.ArrowBack,
+                    contentDescription = "Back",
+                    tint = Color.White,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+        }
+        
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(scrollState)
         ) {
-            // 16:9 Trailer player at top
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(16f / 9f)
-            ) {
-                // Trailer Video Player
-                TrailerPlayer(
-                    trailerUrl = movie.trailerUrl,
-                    posterUrl = movie.featuredImagePath ?: movie.bannerFullPath
-                )
-                
-                // Back button overlay
-                IconButton(
-                    onClick = onBackClick,
-                    modifier = Modifier
-                        .padding(16.dp)
-                        .align(Alignment.TopStart)
-                        .background(
-                            color = Color.Black.copy(alpha = 0.5f),
-                            shape = CircleShape
-                        )
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.ArrowBack,
-                        contentDescription = "Back",
-                        tint = Color.White,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
-            }
             
-            // Content sections
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -187,21 +229,34 @@ private fun MovieDetailContent(
                     )
                     
                     if (movie.canLike) {
-                        IconButton(
-                            onClick = { /* TODO: Handle like */ },
-                            modifier = Modifier
-                                .size(48.dp)
-                                .background(
-                                    color = Color.Transparent,
-                                    shape = CircleShape
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = { if (!isTogglingLike) onToggleLike() },
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                if (isTogglingLike) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(20.dp),
+                                        strokeWidth = 2.dp,
+                                        color = Color(0xFFE50914)
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = if (isLiked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                        contentDescription = if (isLiked) "Unlike" else "Like",
+                                        tint = if (isLiked) Color(0xFFE50914) else Color.White,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                            }
+                            if (likesCount > 0) {
+                                Text(
+                                    text = if (likesCount > 100) "100+" else likesCount.toString(),
+                                    color = Color.White,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold
                                 )
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.FavoriteBorder,
-                                contentDescription = "Like",
-                                tint = Color.White,
-                                modifier = Modifier.size(24.dp)
-                            )
+                            }
                         }
                     }
                 }
@@ -248,89 +303,72 @@ private fun MovieDetailContent(
                 
                 Spacer(modifier = Modifier.height(20.dp))
                 
-                // Action Buttons (moved above Genre)
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    // Watch Button
-                    if (!movie.isComingSoon) {
-                        Button(
-                            onClick = { onNavigateToPlayer(movie.slug) },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFFE50914)
-                            ),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.PlayArrow,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Watch",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    } else {
-                        Button(
-                            onClick = { },
-                            enabled = false,
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF6B7280),
-                                disabledContainerColor = Color(0xFF6B7280)
-                            ),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text(
-                                text = "Coming Soon",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
-                            )
-                        }
-                    }
-                    
-                    // Add to List Button
-                    OutlinedButton(
-                        onClick = onAddToList,
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = Color.White
-                        ),
-                        shape = RoundedCornerShape(8.dp),
-                        border = ButtonDefaults.outlinedButtonBorder.copy(
-                            width = 2.dp,
-                            brush = androidx.compose.ui.graphics.SolidColor(Color.White)
-                        )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "My List",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                        if (!movie.isComingSoon) {
+                            Button(
+                                onClick = { onNavigateToPlayer(movie.slug) },
+                                modifier = Modifier.weight(1f).height(44.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE50914)),
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp)
+                            ) {
+                                Icon(imageVector = Icons.Default.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(text = tr("watch"), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+                            }
+                        } else {
+                            Button(
+                                onClick = {},
+                                enabled = false,
+                                modifier = Modifier.weight(1f).height(44.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF6B7280),
+                                    disabledContainerColor = Color(0xFF6B7280)
+                                ),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(text = tr("coming_soon"), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+                            }
+                        }
+                        // Add-to-List: compact icon-only "+" toggle (✓ when already in list).
+                        OutlinedButton(
+                            onClick = { if (!isTogglingList) onToggleMyList() },
+                            modifier = Modifier.height(44.dp).width(52.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = if (isInMyList) Color(0xFFE50914).copy(alpha = 0.15f) else Color.Transparent,
+                                contentColor = if (isInMyList) Color(0xFFE50914) else Color.White
+                            ),
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(0.dp),
+                            border = ButtonDefaults.outlinedButtonBorder.copy(
+                                width = 2.dp,
+                                brush = androidx.compose.ui.graphics.SolidColor(
+                                    if (isInMyList) Color(0xFFE50914) else Color.White
+                                )
+                            )
+                        ) {
+                            if (isTogglingList) {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = if (isInMyList) Color(0xFFE50914) else Color.White)
+                            } else {
+                                Icon(imageVector = if (isInMyList) Icons.Default.Check else Icons.Default.Add, contentDescription = if (isInMyList) tr("remove_from_list") else tr("add_to_list"), modifier = Modifier.size(22.dp))
+                            }
+                        }
                     }
                 }
-                
+
                 Spacer(modifier = Modifier.height(24.dp))
-                
-                // Genre
+
                 if (movie.genre != null) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "Genre:",
+                            text = tr("genre") + ":",
                             fontSize = 14.sp,
                             color = Color.White.copy(alpha = 0.7f),
                             fontWeight = FontWeight.Bold
@@ -344,14 +382,13 @@ private fun MovieDetailContent(
                     Spacer(modifier = Modifier.height(8.dp))
                 }
                 
-                // Available Audios
                 if (movie.language != null) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "Available Audios:",
+                            text = tr("available_audios") + ":",
                             fontSize = 14.sp,
                             color = Color.White.copy(alpha = 0.7f),
                             fontWeight = FontWeight.Bold
@@ -365,14 +402,13 @@ private fun MovieDetailContent(
                     Spacer(modifier = Modifier.height(8.dp))
                 }
                 
-                // Available Subtitles
                 if (movie.subtitle != null) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalAlignment = Alignment.Top,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "Available Subtitles:",
+                            text = tr("available_subtitles") + ":",
                             fontSize = 14.sp,
                             color = Color.White.copy(alpha = 0.7f),
                             fontWeight = FontWeight.Bold
@@ -380,7 +416,8 @@ private fun MovieDetailContent(
                         Text(
                             text = movie.subtitle,
                             fontSize = 14.sp,
-                            color = Color.White.copy(alpha = 0.7f)
+                            color = Color.White.copy(alpha = 0.7f),
+                            modifier = Modifier.weight(1f)
                         )
                     }
                     Spacer(modifier = Modifier.height(8.dp))
@@ -388,10 +425,9 @@ private fun MovieDetailContent(
                 
                 Spacer(modifier = Modifier.height(16.dp))
                 
-                // Description
                 if (movie.description != null) {
                     Text(
-                        text = "Synopsis",
+                        text = tr("Overview"),
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
@@ -416,11 +452,18 @@ private fun MovieDetailContent(
                 
                 // Episodes Section (for series)
                 if (movie.type == "series") {
-                    EpisodesSection()
+                    EpisodesSection(
+                        seasons = seasons,
+                        selectedSeasonIndex = selectedSeasonIndex,
+                        episodes = episodes,
+                        isLoadingSeasons = isLoadingSeasons,
+                        isLoadingEpisodes = isLoadingEpisodes,
+                        onSeasonSelected = onSeasonSelected,
+                        onEpisodeClick = onNavigateToEpisode
+                    )
                     Spacer(modifier = Modifier.height(32.dp))
                 }
                 
-                // Related Movies Section
                 if (relatedMovies.isNotEmpty()) {
                     MovieSection(
                         title = "More on ${movie.title}",
@@ -430,10 +473,9 @@ private fun MovieDetailContent(
                     Spacer(modifier = Modifier.height(32.dp))
                 }
                 
-                // You May Also Like Section
                 if (genreMovies.isNotEmpty()) {
                     MovieSection(
-                        title = "You May Also Like",
+                        title = tr("you_may_also_like"),
                         movies = genreMovies,
                         onMovieClick = onMovieClick
                     )
@@ -453,22 +495,36 @@ private fun TrailerPlayer(
 ) {
     val context = LocalContext.current
     var showPoster by remember { mutableStateOf(true) }
+    var isPlaying by remember { mutableStateOf(false) }
+    var isMuted by remember { mutableStateOf(false) }
+    var showControls by remember { mutableStateOf(false) }
     
     val exoPlayer = remember {
         ExoPlayer.Builder(context).build().apply {
             trailerUrl?.let { url ->
                 setMediaItem(MediaItem.fromUri(url))
                 prepare()
-                playWhenReady = true
+                playWhenReady = false
                 repeatMode = Player.REPEAT_MODE_ONE
-                volume = 0f
+                volume = 1f
             }
         }
     }
     
+    // Auto-play after 1 second
     LaunchedEffect(Unit) {
         kotlinx.coroutines.delay(1000)
         showPoster = false
+        exoPlayer.playWhenReady = true
+        isPlaying = true
+    }
+    
+    // Auto-hide controls after 3 seconds
+    LaunchedEffect(showControls) {
+        if (showControls) {
+            kotlinx.coroutines.delay(3000)
+            showControls = false
+        }
     }
     
     DisposableEffect(Unit) {
@@ -477,7 +533,13 @@ private fun TrailerPlayer(
         }
     }
     
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .clickable {
+                showControls = !showControls
+            }
+    ) {
         if (trailerUrl != null) {
             AndroidView(
                 factory = { ctx ->
@@ -501,6 +563,62 @@ private fun TrailerPlayer(
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop
             )
+        }
+        
+        // Playback Controls (auto-hide on tap)
+        if (showControls && !showPoster) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.3f))
+            ) {
+                // Play/Pause Button (Center)
+                IconButton(
+                    onClick = {
+                        if (isPlaying) {
+                            exoPlayer.pause()
+                            isPlaying = false
+                        } else {
+                            exoPlayer.play()
+                            isPlaying = true
+                        }
+                    },
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size(64.dp)
+                        .background(Color.White.copy(alpha = 0.9f), CircleShape)
+                ) {
+                    Icon(
+                        imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = if (isPlaying) "Pause" else "Play",
+                        tint = Color.Black,
+                        modifier = Modifier.size(32.dp)
+                    )
+                }
+            }
+        }
+
+        // Mute/Unmute Button — always visible while the trailer is playing so users
+        // can unmute the autoplaying (muted) trailer without having to tap first.
+        if (!showPoster) {
+            IconButton(
+                onClick = {
+                    isMuted = !isMuted
+                    exoPlayer.volume = if (isMuted) 0f else 1f
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(12.dp)
+                    .size(40.dp)
+                    .background(Color.Black.copy(alpha = 0.6f), CircleShape)
+            ) {
+                Icon(
+                    imageVector = if (isMuted) Icons.Default.VolumeOff else Icons.Default.VolumeUp,
+                    contentDescription = if (isMuted) "Unmute" else "Mute",
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
         }
     }
 }
@@ -558,7 +676,15 @@ private fun CastMemberCard() {
 }
 
 @Composable
-private fun EpisodesSection() {
+private fun EpisodesSection(
+    seasons: List<Season>,
+    selectedSeasonIndex: Int,
+    episodes: List<Episode>,
+    isLoadingSeasons: Boolean,
+    isLoadingEpisodes: Boolean,
+    onSeasonSelected: (Int) -> Unit,
+    onEpisodeClick: (Episode) -> Unit
+) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = "Episodes",
@@ -567,14 +693,159 @@ private fun EpisodesSection() {
             color = Color.White,
             modifier = Modifier.padding(horizontal = 16.dp)
         )
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(
-            text = "Episodes will be displayed here",
-            fontSize = 14.sp,
-            color = Color.Gray,
-            modifier = Modifier.padding(horizontal = 16.dp)
-        )
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Season tabs
+        if (isLoadingSeasons) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 12.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                ThreeDotsLoader(dotSize = 8.dp, dotColor = Color(0xFFE50914))
+            }
+        } else if (seasons.isNotEmpty()) {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                itemsIndexed(seasons) { index, season ->
+                    val isSelected = index == selectedSeasonIndex
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = if (isSelected) Color(0xFFE50914) else Color(0xFF1E1E1E),
+                        modifier = Modifier.clickable { onSeasonSelected(index) }
+                    ) {
+                        Text(
+                            text = season.displayTitle,
+                            fontSize = 13.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+
+        // Episode list
+        when {
+            isLoadingEpisodes -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ThreeDotsLoader(dotSize = 10.dp, dotColor = Color(0xFFE50914))
+                }
+            }
+            episodes.isEmpty() && !isLoadingSeasons -> {
+                Text(
+                    text = "No episodes available",
+                    fontSize = 14.sp,
+                    color = Color.Gray,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+            }
+            else -> {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    episodes.forEach { episode ->
+                        EpisodeItem(
+                            episode = episode,
+                            onClick = { onEpisodeClick(episode) }
+                        )
+                    }
+                }
+            }
+        }
     }
+}
+
+@Composable
+private fun EpisodeItem(
+    episode: Episode,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // Thumbnail
+        Box(
+            modifier = Modifier
+                .width(120.dp)
+                .aspectRatio(16f / 9f)
+                .clip(RoundedCornerShape(6.dp))
+                .background(Color(0xFF1E1E1E)),
+            contentAlignment = Alignment.Center
+        ) {
+            if (episode.featuredImagePath != null) {
+                AsyncImage(
+                    model = episode.featuredImagePath,
+                    contentDescription = episode.displayTitle,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+            }
+            // Play icon overlay
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .background(Color.Black.copy(alpha = 0.5f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.PlayArrow,
+                    contentDescription = "Play",
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+
+        // Info
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "E${episode.number} • ${episode.displayTitle}",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (episode.duration != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = episode.duration,
+                    fontSize = 12.sp,
+                    color = Color.Gray
+                )
+            }
+            if (episode.description != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = episode.description,
+                    fontSize = 12.sp,
+                    color = Color.Gray,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    lineHeight = 16.sp
+                )
+            }
+        }
+    }
+    HorizontalDivider(color = Color(0xFF1A1A1A), thickness = 1.dp)
 }
 
 @Composable

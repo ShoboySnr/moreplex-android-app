@@ -15,7 +15,31 @@ data class LiveChannel(
     val restrictDevice: String?, // JSON array of allowed countries
     val categoryId: Int?,
     val categoryName: String?,
-    val isLive: Boolean = true
+    val isLive: Boolean = true,
+    val programs: List<EpgProgram> = emptyList()
+) {
+    // Program airing now (start <= now < end), based on epochMillis
+    val nowPlaying: EpgProgram?
+        get() = System.currentTimeMillis().let { now ->
+            programs.firstOrNull { it.startMillis != null && it.endMillis != null && now >= it.startMillis && now < it.endMillis }
+        }
+
+    // Next program after now
+    val upNext: EpgProgram?
+        get() = System.currentTimeMillis().let { now ->
+            programs.filter { it.startMillis != null && it.startMillis > now }
+                .minByOrNull { it.startMillis!! }
+        }
+}
+
+data class EpgProgram(
+    val id: Int,
+    val title: String?,
+    val description: String?,
+    val startTime: String?,
+    val endTime: String?,
+    val startMillis: Long?,
+    val endMillis: Long?
 )
 
 data class LiveChannelCategory(

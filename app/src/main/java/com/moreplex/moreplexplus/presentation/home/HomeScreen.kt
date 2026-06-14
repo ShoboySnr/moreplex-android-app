@@ -26,7 +26,8 @@ sealed class BottomNavItem(
 
 @Composable
 fun HomeScreen(
-    onLogout: () -> Unit
+    onLogout: () -> Unit,
+    onNavigateToPlayer: (String) -> Unit = {}
 ) {
     var selectedTab by remember { mutableStateOf(0) }
     val navItems = listOf(
@@ -39,7 +40,7 @@ fun HomeScreen(
     Scaffold(
         bottomBar = {
             NavigationBar(
-                containerColor = Color(0xFF121212),
+                containerColor = Color.Black,
                 contentColor = Color.White
             ) {
                 navItems.forEachIndexed { index, item ->
@@ -81,7 +82,9 @@ fun HomeScreen(
             when (selectedTab) {
                 0 -> HomeTab(onLogout = onLogout)
                 1 -> SearchTab()
-                2 -> DownloadsTab()
+                2 -> DownloadsTab(
+                    onPlayUrl = { slug, _ -> onNavigateToPlayer(slug) }
+                )
                 3 -> MoreTab(onLogout = onLogout)
             }
         }
@@ -158,36 +161,12 @@ fun SearchTab() {
 }
 
 @Composable
-fun DownloadsTab() {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-        modifier = Modifier.fillMaxSize()
-    ) {
-        Icon(
-            imageVector = Icons.Default.Download,
-            contentDescription = "Downloads",
-            tint = Color.White,
-            modifier = Modifier.size(64.dp)
-        )
-        
-        Spacer(modifier = Modifier.height(16.dp))
-        
-        Text(
-            text = "Downloads",
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.Bold,
-            color = Color.White
-        )
-        
-        Spacer(modifier = Modifier.height(8.dp))
-        
-        Text(
-            text = "(Coming Soon)",
-            style = MaterialTheme.typography.bodyLarge,
-            color = Color.Gray
-        )
-    }
+fun DownloadsTab(
+    onPlayUrl: (slug: String, url: String) -> Unit = { _, _ -> }
+) {
+    com.moreplex.moreplexplus.presentation.downloads.DownloadsScreen(
+        onPlayOffline = { url, _ -> onPlayUrl("", url) }
+    )
 }
 
 @Composable

@@ -60,10 +60,11 @@ fun CategoriesScreen(
                     Button(
                         onClick = { viewModel.retry() },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFE50914)
+                            containerColor = Color(0xFFE50914),
+                            contentColor = Color.White
                         )
                     ) {
-                        Text("Retry")
+                        Text("Retry", color = androidx.compose.ui.graphics.Color.White)
                     }
                 }
             }
@@ -98,7 +99,7 @@ fun CategoriesScreen(
                     }
                     
                     // Add spacing between parent categories
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                 }
                 
                 // Show loading indicator if still loading more

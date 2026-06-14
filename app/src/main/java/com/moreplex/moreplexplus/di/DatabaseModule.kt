@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import com.moreplex.moreplexplus.data.local.MoreplexDatabase
 import com.moreplex.moreplexplus.data.local.dao.ContinueWatchingDao
+import com.moreplex.moreplexplus.data.local.dao.DownloadDao
 import com.moreplex.moreplexplus.data.local.dao.MovieDao
 import dagger.Module
 import dagger.Provides
@@ -40,5 +41,11 @@ object DatabaseModule {
     @Singleton
     fun provideContinueWatchingDao(database: MoreplexDatabase): ContinueWatchingDao {
         return database.continueWatchingDao()
+    }
+
+    @Provides
+    @Singleton
+    fun provideDownloadDao(database: MoreplexDatabase): DownloadDao {
+        return database.downloadDao()
     }
 }

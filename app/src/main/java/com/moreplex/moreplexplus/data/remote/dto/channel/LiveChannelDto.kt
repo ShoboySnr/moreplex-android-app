@@ -50,7 +50,24 @@ data class LiveChannelDto(
     @SerializedName("category_id")
     val categoryId: Int?,
     @SerializedName("category")
-    val category: ChannelCategoryDto?
+    val category: ChannelCategoryDto?,
+    @SerializedName("channel_program")
+    val channelProgram: List<EpgProgramDto>?
+)
+
+data class EpgProgramDto(
+    @SerializedName("id")
+    val id: Int,
+    @SerializedName("channel_id")
+    val channelId: Int?,
+    @SerializedName("title")
+    val title: String?,
+    @SerializedName("description")
+    val description: String?,
+    @SerializedName("start_time")
+    val startTime: String?,
+    @SerializedName("end_time")
+    val endTime: String?
 )
 
 data class ChannelCategoryDto(

@@ -79,7 +79,6 @@ fun MostWatchedCard(
                     .fillMaxWidth()
                     .height(112.dp)
             ) {
-                android.util.Log.d("MostWatchedCard", "Loading image for ${movie.title}: ${movie.coverImageUrl}")
                 AsyncImage(
                     model = ImageRequest.Builder(LocalContext.current)
                         .data(movie.coverImageUrl)
@@ -92,7 +91,6 @@ fun MostWatchedCard(
                         .background(Color.DarkGray),
                     contentScale = ContentScale.Crop,
                     onError = { error ->
-                        android.util.Log.e("MostWatchedCard", "Image load failed for ${movie.title}: ${error.result.throwable.message}")
                     }
                 )
 

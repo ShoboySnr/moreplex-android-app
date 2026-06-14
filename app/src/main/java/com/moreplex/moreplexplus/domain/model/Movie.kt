@@ -1,5 +1,13 @@
 package com.moreplex.moreplexplus.domain.model
 
+data class PaginatedMovies(
+    val movies: List<Movie>,
+    val currentPage: Int,
+    val lastPage: Int,
+    val total: Int,
+    val hasMore: Boolean
+)
+
 data class Movie(
     val id: Int,
     val title: String,
@@ -46,7 +54,10 @@ data class Movie(
     val updatedAt: String? = null,
     
     // Subtitles
-    val subtitles: List<Subtitle>? = null
+    val subtitles: List<Subtitle>? = null,
+
+    // Admin-configured related movies (returned with the movie detail response)
+    val relatedMovies: List<Movie>? = null
 ) {
     // Computed property for video player
     val videoUrl: String?
@@ -75,3 +86,42 @@ data class Category(
     val slug: String,
     val movies: List<Movie> = emptyList()
 )
+
+data class AdBanner(
+    val id: Int,
+    val title: String?,
+    val imageUrl: String?,
+    val targetUrl: String?,
+    val bannerType: String?,
+    val targetContentId: Int?
+)
+
+data class Season(
+    val id: Int,
+    val movieId: Int,
+    val number: Int,
+    val title: String?,
+    val description: String?,
+    val releaseDate: String?,
+    val featuredImagePath: String?,
+    val censor: String?
+) {
+    val displayTitle: String
+        get() = title?.takeIf { it.isNotBlank() } ?: "Season $number"
+}
+
+data class Episode(
+    val id: Int,
+    val seasonId: Int,
+    val number: Int,
+    val title: String?,
+    val description: String?,
+    val releaseDate: String?,
+    val duration: String?,
+    val videoUrl: String?,
+    val featuredImagePath: String?,
+    val subtitles: List<Subtitle>? = null
+) {
+    val displayTitle: String
+        get() = title?.takeIf { it.isNotBlank() } ?: "Episode $number"
+}

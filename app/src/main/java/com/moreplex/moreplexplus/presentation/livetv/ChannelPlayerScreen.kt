@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.moreplex.moreplexplus.presentation.components.ThreeDotsLoader
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.media3.common.MediaItem
@@ -222,8 +223,9 @@ fun LoadingPlayer() {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            CircularProgressIndicator(
-                color = Color(0xFFE50914)
+            ThreeDotsLoader(
+                dotSize = 12.dp,
+                dotColor = Color(0xFFE50914)
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(
@@ -263,7 +265,7 @@ fun ErrorPlayer(
                     containerColor = Color(0xFFE50914)
                 )
             ) {
-                Text("Retry")
+                Text("Retry", color = androidx.compose.ui.graphics.Color.White)
             }
         }
     }

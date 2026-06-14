@@ -69,13 +69,11 @@ class SearchViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isSearching = true, error = null, hasSearched = true) }
             
-            android.util.Log.d("SearchVM", "Searching for: $query")
             
             searchMoviesUseCase(query).collect { result ->
                 when (result) {
                     is Resource.Success -> {
                         val movies = result.data ?: emptyList()
-                        android.util.Log.d("SearchVM", "Found ${movies.size} movies")
                         _uiState.update {
                             it.copy(
                                 searchResults = movies,
@@ -85,7 +83,6 @@ class SearchViewModel @Inject constructor(
                         }
                     }
                     is Resource.Error -> {
-                        android.util.Log.e("SearchVM", "Search error: ${result.message}")
                         _uiState.update {
                             it.copy(
                                 isSearching = false,
@@ -94,7 +91,6 @@ class SearchViewModel @Inject constructor(
                         }
                     }
                     is Resource.Loading -> {
-                        android.util.Log.d("SearchVM", "Searching...")
                     }
                 }
             }
@@ -107,7 +103,6 @@ class SearchViewModel @Inject constructor(
             
             try {
                 val locale = preferencesManager.locale.first()
-                android.util.Log.d("SearchVM", "Loading recommended movies with locale: $locale")
                 
                 val response = api.getRecommendedMovies(locale)
                 
@@ -164,7 +159,6 @@ class SearchViewModel @Inject constructor(
                         )
                     }
                     
-                    android.util.Log.d("SearchVM", "Loaded ${movies.size} recommended movies")
                     _uiState.update {
                         it.copy(
                             recommendedMovies = movies,
@@ -172,11 +166,9 @@ class SearchViewModel @Inject constructor(
                         )
                     }
                 } else {
-                    android.util.Log.e("SearchVM", "Failed to load recommended movies: ${response.code()}")
                     _uiState.update { it.copy(isLoadingRecommended = false) }
                 }
             } catch (e: Exception) {
-                android.util.Log.e("SearchVM", "Error loading recommended movies: ${e.message}", e)
                 _uiState.update { it.copy(isLoadingRecommended = false) }
             }
         }

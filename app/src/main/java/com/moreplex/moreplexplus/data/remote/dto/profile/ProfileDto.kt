@@ -9,6 +9,13 @@ data class ProfilesResponse(
     val data: List<ProfileDto>
 )
 
+data class ProfileResponse(
+    @SerializedName("status")
+    val status: String,
+    @SerializedName("data")
+    val data: ProfileDto
+)
+
 data class ProfileDto(
     @SerializedName("id")
     val id: Int,

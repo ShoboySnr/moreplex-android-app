@@ -24,20 +24,21 @@ fun AccountSettingsScreen(
     onNavigateToSetting: (String) -> Unit = {}
 ) {
     val settingsItems = listOf(
-        SettingItem("Profile Information", "Manage your profile details", Icons.Default.Person, "profile_info"),
-        SettingItem("Notifications", "Manage notification preferences", Icons.Default.Notifications, "notifications"),
-        SettingItem("Devices", "Manage connected devices", Icons.Default.Devices, "devices"),
-        SettingItem("Security", "Password and security settings", Icons.Default.Security, "security")
+        SettingItem(com.moreplex.moreplexplus.core.i18n.tr("profile_information"), "Manage your profile details", Icons.Default.Person, "personal_information"),
+        SettingItem(com.moreplex.moreplexplus.core.i18n.tr("NavBar.language"), "Choose content and display language", Icons.Default.Language, "language"),
+        SettingItem(com.moreplex.moreplexplus.core.i18n.tr("notification"), "Manage notification preferences", Icons.Default.Notifications, "notifications"),
+        SettingItem(com.moreplex.moreplexplus.core.i18n.tr("devices"), "Active sessions and connected devices", Icons.Default.Devices, "devices"),
+        SettingItem(com.moreplex.moreplexplus.core.i18n.tr("security"), "Password and security settings", Icons.Default.Security, "security")
     )
-    
+
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
                     Text(
-                        text = "Account Settings",
+                        text = com.moreplex.moreplexplus.core.i18n.tr("NavBar.account_settings"),
                         color = Color.White,
-                        fontSize = 20.sp,
+                        fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
                     )
                 },
@@ -61,8 +62,8 @@ fun AccountSettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(settingsItems) { item ->
                 SettingItemCard(
@@ -89,12 +90,12 @@ private fun SettingItemCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Surface(
-                modifier = Modifier.size(48.dp),
+                modifier = Modifier.size(40.dp),
                 shape = RoundedCornerShape(8.dp),
                 color = Color(0xFF2A2A2A)
             ) {
@@ -102,28 +103,29 @@ private fun SettingItemCard(
                     imageVector = item.icon,
                     contentDescription = null,
                     tint = Color(0xFFE50914),
-                    modifier = Modifier.padding(12.dp)
+                    modifier = Modifier.padding(9.dp)
                 )
             }
-            
+
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = item.title,
-                    fontSize = 16.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = Color.White
                 )
                 Text(
                     text = item.description,
-                    fontSize = 12.sp,
+                    fontSize = 11.sp,
                     color = Color.Gray
                 )
             }
-            
+
             Icon(
                 imageVector = Icons.Default.ChevronRight,
                 contentDescription = null,
-                tint = Color.Gray
+                tint = Color.Gray,
+                modifier = Modifier.size(20.dp)
             )
         }
     }

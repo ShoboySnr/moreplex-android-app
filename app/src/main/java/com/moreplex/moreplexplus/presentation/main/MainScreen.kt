@@ -1,10 +1,14 @@
 package com.moreplex.moreplexplus.presentation.main
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -20,6 +24,15 @@ import androidx.navigation.navArgument
 import com.moreplex.moreplexplus.presentation.category.CategoryDetailScreen
 import com.moreplex.moreplexplus.presentation.components.AppHeader
 import com.moreplex.moreplexplus.presentation.main.tabs.*
+import com.moreplex.moreplexplus.presentation.dashboard.DashboardScreen
+import com.moreplex.moreplexplus.presentation.dashboard.ModuleType
+import com.moreplex.moreplexplus.presentation.airtime.AirtimeModuleScreen
+import com.moreplex.moreplexplus.presentation.data.DataModuleScreen
+import com.moreplex.moreplexplus.presentation.electricity.ElectricityModuleScreen
+import com.moreplex.moreplexplus.presentation.profile.MyProfileScreen
+import com.moreplex.moreplexplus.presentation.more.SubscriptionsScreen
+import com.moreplex.moreplexplus.presentation.services.ServicesScreen
+import androidx.compose.ui.platform.LocalContext
 
 sealed class MainNavItem(
     val route: String,
@@ -28,9 +41,9 @@ sealed class MainNavItem(
 ) {
     object Home : MainNavItem("main_home", Icons.Default.Home, "Home")
     object Search : MainNavItem("main_search", Icons.Default.Search, "Search")
-    object Categories : MainNavItem("main_categories", Icons.Default.Category, "Movies")
-    object LiveTV : MainNavItem("main_livetv", Icons.Default.Tv, "Live TV")
-    object More : MainNavItem("main_more", Icons.Default.Menu, "More")
+    object Services : MainNavItem("main_services", Icons.Default.Apps, "Services")
+    object DishTV : MainNavItem("main_dishtv", Icons.Default.Tv, "Dish TV")
+    object MyProfile : MainNavItem("main_profile", Icons.Default.Person, "Me")
 }
 
 @Composable
@@ -48,43 +61,59 @@ fun MainScreen(
     val navItems = listOf(
         MainNavItem.Home,
         MainNavItem.Search,
-        MainNavItem.Categories,
-        MainNavItem.LiveTV,
-        MainNavItem.More
+        MainNavItem.Services,
+        MainNavItem.DishTV,
+        MainNavItem.MyProfile
     )
+
+    val navBackStackEntry by mainNavController.currentBackStackEntryAsState()
+    val currentRoute = navBackStackEntry?.destination?.route
     
+    // Only show header and bottom nav on main tab screens
+    val isMainTabScreen = currentRoute in listOf(
+        MainNavItem.Home.route,
+        MainNavItem.Search.route,
+        MainNavItem.Services.route,
+        MainNavItem.DishTV.route,
+        MainNavItem.MyProfile.route
+    )
+
     Scaffold(
         topBar = {
-            AppHeader(
-                onProfileClick = {
-                    mainNavController.navigate(MainNavItem.More.route) {
-                        launchSingleTop = true
+            if (isMainTabScreen) {
+                AppHeader(
+                    showProfile = true,
+                    onProfileClick = { onNavigateToMenuItem("account_settings") },
+                    onNotificationClick = onNavigateToNotifications,
+                    onLogoClick = {
+                        mainNavController.navigate(MainNavItem.Home.route) {
+                            popUpTo(MainNavItem.Home.route) { inclusive = true }
+                            launchSingleTop = true
+                        }
                     }
-                },
-                onNotificationClick = onNavigateToNotifications,
-                onLogoClick = {
-                    mainNavController.navigate(MainNavItem.Home.route) {
-                        popUpTo(MainNavItem.Home.route) { inclusive = true }
-                        launchSingleTop = true
-                    }
-                }
-            )
+                )
+            }
         },
         bottomBar = {
-            BottomNavigationBar(
-                navController = mainNavController,
-                items = navItems
-            )
+            if (isMainTabScreen) {
+                BottomNavigationBar(
+                    navController = mainNavController,
+                    items = navItems
+                )
+            }
         },
         containerColor = Color.Black
     ) { paddingValues ->
         MainNavHost(
             navController = mainNavController,
-            modifier = Modifier.padding(paddingValues),
+            modifier = if (isMainTabScreen) Modifier.padding(paddingValues) else Modifier,
             onLogout = onLogout,
             onNavigateToBrowseProfiles = onNavigateToBrowseProfiles,
             onNavigateToCategory = { slug, name ->
                 mainNavController.navigate("category_detail/$slug/$name")
+            },
+            onNavigateToGenre = { genreId, name ->
+                mainNavController.navigate("genre_detail/$genreId/${java.net.URLEncoder.encode(name, "UTF-8")}")
             },
             onNavigateToMenuItem = onNavigateToMenuItem,
             onNavigateToPlayer = onNavigateToPlayer,
@@ -103,43 +132,50 @@ fun BottomNavigationBar(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
     
-    NavigationBar(
-        containerColor = Color(0xFF121212),
-        contentColor = Color.White
+    // Custom bar (instead of Material3 NavigationBar) so it can be a compact 60dp height
+    // while still sitting ABOVE the device's system navigation buttons via navigationBarsPadding.
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(0xFF121212))
+            .navigationBarsPadding()
+            .height(60.dp),
+        horizontalArrangement = Arrangement.SpaceAround,
+        verticalAlignment = Alignment.CenterVertically
     ) {
         items.forEach { item ->
-            NavigationBarItem(
-                icon = {
-                    Icon(
-                        imageVector = item.icon,
-                        contentDescription = item.label,
-                        modifier = Modifier.size(24.dp)
-                    )
-                },
-                label = {
-                    Text(
-                        text = item.label,
-                        fontSize = 12.sp
-                    )
-                },
-                selected = currentRoute == item.route,
-                onClick = {
-                    navController.navigate(item.route) {
-                        popUpTo(navController.graph.startDestinationId) {
-                            saveState = true
+            val selected = currentRoute == item.route && item.route != MainNavItem.Home.route
+            val tint = if (selected) Color(0xFFE50914) else Color.Gray
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {
+                        // Always allow navigation, even if on a nested route
+                        navController.navigate(item.route) {
+                            // Pop up to the start destination to clear the back stack
+                            popUpTo(navController.graph.startDestinationId) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
                         }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = Color(0xFFE50914),
-                    selectedTextColor = Color(0xFFE50914),
-                    unselectedIconColor = Color.Gray,
-                    unselectedTextColor = Color.Gray,
-                    indicatorColor = Color.Transparent
+                    },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    imageVector = item.icon,
+                    contentDescription = item.label,
+                    tint = tint,
+                    modifier = Modifier.size(20.dp)
                 )
-            )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(text = item.label, fontSize = 10.sp, color = tint)
+            }
         }
     }
 }
@@ -151,6 +187,7 @@ fun MainNavHost(
     onLogout: () -> Unit,
     onNavigateToBrowseProfiles: () -> Unit = {},
     onNavigateToCategory: (String, String) -> Unit = { _, _ -> },
+    onNavigateToGenre: (String, String) -> Unit = { _, _ -> },
     onNavigateToMenuItem: (String) -> Unit = {},
     onNavigateToPlayer: (String) -> Unit = {},
     onMovieDetailClick: (String) -> Unit = {},
@@ -163,70 +200,150 @@ fun MainNavHost(
         modifier = modifier
     ) {
         composable(MainNavItem.Home.route) {
-            HomeTab(
-                onLogout = onLogout,
-                onNavigateToBrowseProfiles = onNavigateToBrowseProfiles,
-                onNavigateToCategory = onNavigateToCategory,
-                onNavigateToPlayer = onNavigateToPlayer,
-                onMovieDetailClick = onMovieDetailClick
+            // Dashboard Screen (Home)
+            DashboardScreen(
+                onMovieClick = onMovieDetailClick,
+                onContinueWatchingClick = { slug, watchedDuration ->
+                    // Navigate directly to player with resume position
+                    onNavigateToPlayer(slug)
+                },
+                onModuleClick = { moduleType ->
+                    when (moduleType) {
+                        // Profile is already chosen before the dashboard, so go straight in.
+                        ModuleType.MOVIES -> navController.navigate("ott_home")
+                        // Offline Movies lives in the root nav graph (folder picker → local playback).
+                        ModuleType.OFFLINE_MOVIES -> onNavigateToMenuItem("offline_movies")
+                        ModuleType.LIVE_TV -> navController.navigate("live_tv")
+                        ModuleType.AIRTIME -> navController.navigate("airtime_module/none")
+                        ModuleType.DATA -> navController.navigate("data_module/none")
+                        ModuleType.ELECTRICITY -> navController.navigate("electricity_module")
+                    }
+                }
             )
         }
         
         composable(MainNavItem.Search.route) {
             SearchTab(
                 onNavigateToPlayer = onNavigateToPlayer,
-                onMovieDetailClick = onMovieDetailClick
+                onMovieDetailClick = onMovieDetailClick,
+                onNavigateToAirtime = { navController.navigate("airtime_module/none") },
+                onNavigateToData = { navController.navigate("data_module/none") }
             )
         }
         
-        composable(MainNavItem.Categories.route) {
-            CategoriesTab(
+        composable(MainNavItem.Services.route) {
+            ServicesScreen(
+                onServiceClick = { serviceId ->
+                    when (serviceId) {
+                        "movies" -> navController.navigate("ott_home")
+                        "offline_movies" -> onNavigateToMenuItem("offline_movies")
+                        "live_tv" -> navController.navigate("live_tv")
+                        "airtime" -> navController.navigate("airtime_module/none")
+                        "data" -> navController.navigate("data_module/none")
+                        "electricity" -> navController.navigate("electricity_module")
+                    }
+                }
+            )
+        }
+
+        composable(MainNavItem.DishTV.route) {
+            // Dish TV opens the Moreplex TV website in the browser.
+            val ctx = LocalContext.current
+            LaunchedEffect(Unit) {
+                try {
+                    ctx.startActivity(
+                        android.content.Intent(
+                            android.content.Intent.ACTION_VIEW,
+                            android.net.Uri.parse("http://www.moreplextv.com/")
+                        )
+                    )
+                } catch (_: Exception) { }
+            }
+            Box(modifier = Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+                Text("Opening Dish TV…", color = Color.White)
+            }
+        }
+
+        // Movies Module - accessed from Dashboard (profile already chosen beforehand).
+        composable("ott_home") {
+            HomeTab(
+                onLogout = onLogout,
+                onNavigateToBrowseProfiles = onNavigateToBrowseProfiles,
                 onNavigateToCategory = onNavigateToCategory,
                 onNavigateToPlayer = onNavigateToPlayer,
-                onMovieDetailClick = onMovieDetailClick
+                onMovieDetailClick = onMovieDetailClick,
+                onBackToDashboard = {
+                    navController.navigate(MainNavItem.Home.route) {
+                        popUpTo(MainNavItem.Home.route) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                }
             )
         }
-        
-        composable(MainNavItem.LiveTV.route) {
+
+        // Live TV Module - accessed from Dashboard
+        composable("live_tv") {
             LiveTVTab(
-                onChannelClick = { channel ->
-                    onNavigateToLiveTVPlayer(channel.slug)
+                onChannelClick = { channel -> onNavigateToLiveTVPlayer(channel.slug) },
+                onBack = {
+                    navController.navigate(MainNavItem.Home.route) {
+                        popUpTo(MainNavItem.Home.route) { inclusive = false }
+                        launchSingleTop = true
+                    }
                 }
             )
         }
         
-        composable(MainNavItem.More.route) {
-            MoreTab(
-                onLogout = onLogout,
-                onDismiss = {
-                    // Navigate back to Home when menu is dismissed
+        // Airtime Module - accessed from Dashboard with optional pre-selected network
+        composable(
+            route = "airtime_module/{networkId}",
+            arguments = listOf(navArgument("networkId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val networkId = backStackEntry.arguments?.getString("networkId") ?: "none"
+            AirtimeModuleScreen(
+                preSelectedNetworkId = if (networkId != "none") networkId else null,
+                onBackToDashboard = {
                     navController.navigate(MainNavItem.Home.route) {
-                        popUpTo(MainNavItem.Home.route) {
-                            inclusive = false
-                        }
-                        launchSingleTop = true
-                    }
-                },
-                onNavigateToMenuItem = { route ->
-                    // First navigate back to Home tab
-                    navController.navigate(MainNavItem.Home.route) {
-                        popUpTo(MainNavItem.Home.route) {
-                            inclusive = false
-                        }
-                        launchSingleTop = true
-                    }
-                    
-                    // Then handle the menu item navigation
-                    when (route) {
-                        "switch_profile" -> {
-                            onNavigateToBrowseProfiles()
-                        }
-                        else -> {
-                            // Navigate to the menu item screen from main nav
-                            onNavigateToMenuItem(route)
-                        }
+                        popUpTo(MainNavItem.Home.route) { inclusive = false }
                     }
                 }
+            )
+        }
+        
+        // Electricity Module
+        composable(route = "electricity_module") {
+            ElectricityModuleScreen(
+                onBackToDashboard = {
+                    navController.navigate(MainNavItem.Home.route) {
+                        popUpTo(MainNavItem.Home.route) { inclusive = false }
+                    }
+                }
+            )
+        }
+
+        // Data Module - accessed from Dashboard with optional pre-selected network
+        composable(
+            route = "data_module/{networkId}",
+            arguments = listOf(navArgument("networkId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val networkId = backStackEntry.arguments?.getString("networkId") ?: "none"
+            DataModuleScreen(
+                preSelectedNetworkId = if (networkId != "none") networkId else null,
+                onBackToDashboard = {
+                    navController.navigate(MainNavItem.Home.route) {
+                        popUpTo(MainNavItem.Home.route) { inclusive = false }
+                    }
+                }
+            )
+        }
+        
+        composable(MainNavItem.MyProfile.route) {
+            MyProfileScreen(
+                onNavigateToMenuItem = { route ->
+                    if (route == "switch_profile") onNavigateToBrowseProfiles()
+                    else onNavigateToMenuItem(route)   // real, registered routes
+                },
+                onLogout = onLogout
             )
         }
         
@@ -243,9 +360,27 @@ fun MainNavHost(
             CategoryDetailScreen(
                 categorySlug = slug,
                 categoryName = name,
-                onBackClick = {
-                    navController.popBackStack()
-                }
+                onBackClick = { navController.popBackStack() }
+            )
+        }
+
+        // Genre Detail Screen (with bottom navigation)
+        composable(
+            route = "genre_detail/{genreId}/{name}",
+            arguments = listOf(
+                navArgument("genreId") { type = NavType.StringType },
+                navArgument("name") { type = NavType.StringType }
+            )
+        ) { backStackEntry ->
+            val genreId = backStackEntry.arguments?.getString("genreId") ?: ""
+            val name = java.net.URLDecoder.decode(
+                backStackEntry.arguments?.getString("name") ?: "", "UTF-8"
+            )
+            com.moreplex.moreplexplus.presentation.genre.GenreDetailScreen(
+                genreId = genreId,
+                genreName = name,
+                onBackClick = { navController.popBackStack() },
+                onNavigateToPlayer = onNavigateToPlayer
             )
         }
     }

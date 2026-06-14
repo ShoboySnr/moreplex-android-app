@@ -29,6 +29,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.moreplex.moreplexplus.presentation.components.ThreeDotsLoader
 import androidx.hilt.navigation.compose.hiltViewModel
 
 @Composable
@@ -124,8 +125,8 @@ fun LoginScreen(
                             painter = painterResource(id = com.moreplex.moreplexplus.R.drawable.moreplexplus_logo),
                             contentDescription = "Moreplex+ Logo",
                             modifier = Modifier
-                                .height(60.dp)
-                                .fillMaxWidth(0.7f),
+                                .height(50.dp)
+                                .fillMaxWidth(0.45f),
                             contentScale = ContentScale.Fit
                         )
                         
@@ -262,10 +263,9 @@ fun LoginScreen(
                             shape = RoundedCornerShape(4.dp)
                         ) {
                             if (state.isLoading) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(24.dp),
-                                    color = Color.White,
-                                    strokeWidth = 2.dp
+                                ThreeDotsLoader(
+                                    dotSize = 8.dp,
+                                    dotColor = Color.White
                                 )
                             } else {
                                 Text(

@@ -4,9 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moreplex.moreplexplus.core.util.Resource
 import com.moreplex.moreplexplus.domain.model.Category
+import com.moreplex.moreplexplus.domain.model.Movie
 import com.moreplex.moreplexplus.domain.usecase.movie.GetCategoryMoviesUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -62,65 +64,49 @@ class CategoriesViewModel @Inject constructor(
     private fun loadCategories() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
-            
-            val loadedParentCategories = mutableListOf<ParentCategory>()
 
-            categoryStructure.forEach { (parentName, subcategorySlugs) ->
-                val subcategories = mutableListOf<Category>()
-                
-                // Load each subcategory sequentially
-                subcategorySlugs.forEachIndexed { index, slug ->
+            // Fetch every subcategory concurrently (was sequential = ~16 serialized round-trips).
+            // Results are kept by slug and re-assembled in the defined parent/subcategory order,
+            // emitting progressively as each call lands.
+            val moviesBySlug = HashMap<String, List<Movie>>()
+
+            categoryStructure.values.flatten().map { slug ->
+                launch {
                     try {
-                        // Use .first() to get the final result and wait for it
-                        getCategoryMoviesUseCase(slug, page = 1).collect { result ->
-                            when (result) {
-                                is Resource.Success -> {
-                                    val movies = result.data ?: emptyList()
-                                    if (movies.isNotEmpty()) {
-                                        val categoryName = slug.split("-")
-                                            .joinToString(" ") { it.replaceFirstChar { char -> char.uppercase() } }
-                                        
-                                        val category = Category(
-                                            id = index,
-                                            slug = slug,
-                                            name = categoryName,
-                                            movies = movies
-                                        )
-                                        subcategories.add(category)
-                                        
-                                        // Update UI immediately after each subcategory loads
-                                        val currentParent = ParentCategory(
-                                            name = parentName,
-                                            subcategories = subcategories.toList()
-                                        )
-                                        
-                                        // Find and update existing parent or add new one
-                                        val existingIndex = loadedParentCategories.indexOfFirst { it.name == parentName }
-                                        if (existingIndex >= 0) {
-                                            loadedParentCategories[existingIndex] = currentParent
-                                        } else {
-                                            loadedParentCategories.add(currentParent)
-                                        }
-                                        
-                                        // Update UI progressively after each subcategory
-                                        _uiState.update { it.copy(parentCategories = loadedParentCategories.toList()) }
-                                    }
-                                }
-                                is Resource.Error -> {
-                                    android.util.Log.e("CategoriesVM", "Error loading $slug: ${result.message}")
-                                }
-                                is Resource.Loading -> {}
+                        val result = getCategoryMoviesUseCase(slug, page = 1)
+                            .first { it !is Resource.Loading }
+                        if (result is Resource.Success) {
+                            val movies = result.data?.movies ?: emptyList()
+                            if (movies.isNotEmpty()) {
+                                moviesBySlug[slug] = movies
+                                _uiState.update { it.copy(parentCategories = buildParents(moviesBySlug)) }
                             }
                         }
                     } catch (e: Exception) {
-                        android.util.Log.e("CategoriesVM", "Exception loading $slug: ${e.message}")
                     }
                 }
-            }
-            
+            }.joinAll()
+
             _uiState.update { it.copy(isLoading = false) }
         }
     }
+
+    private fun buildParents(moviesBySlug: Map<String, List<Movie>>): List<ParentCategory> =
+        categoryStructure.map { (parentName, slugs) ->
+            ParentCategory(
+                name = parentName,
+                subcategories = slugs.mapIndexedNotNull { index, slug ->
+                    moviesBySlug[slug]?.let { movies ->
+                        Category(
+                            id = index,
+                            slug = slug,
+                            name = slug.split("-").joinToString(" ") { it.replaceFirstChar { c -> c.uppercase() } },
+                            movies = movies
+                        )
+                    }
+                }
+            )
+        }.filter { it.subcategories.isNotEmpty() }
 
     fun retry() {
         _uiState.update { it.copy(parentCategories = emptyList()) }

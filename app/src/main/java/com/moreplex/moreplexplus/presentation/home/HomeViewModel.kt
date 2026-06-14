@@ -7,6 +7,7 @@ import com.moreplex.moreplexplus.data.local.preferences.PreferencesManager
 import com.moreplex.moreplexplus.domain.model.Category
 import com.moreplex.moreplexplus.domain.model.ContinueWatching
 import com.moreplex.moreplexplus.domain.model.Movie
+import com.moreplex.moreplexplus.domain.usecase.movie.GetAdBannersUseCase
 import com.moreplex.moreplexplus.domain.usecase.movie.GetCategoriesUseCase
 import com.moreplex.moreplexplus.domain.usecase.movie.GetCategoryMoviesUseCase
 import com.moreplex.moreplexplus.domain.usecase.movie.GetComingSoonMoviesUseCase
@@ -15,7 +16,9 @@ import com.moreplex.moreplexplus.domain.usecase.movie.GetFeaturedMoviesUseCase
 import com.moreplex.moreplexplus.domain.usecase.movie.GetMostWatchedMoviesUseCase
 import com.moreplex.moreplexplus.domain.usecase.movie.GetRecentMoviesUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -39,6 +42,7 @@ data class HomeUiState(
     val comingSoonMovies: List<Movie> = emptyList(),
     val mostWatchedMovies: List<Movie> = emptyList(),
     val recentMovies: List<Movie> = emptyList(),
+    val adBanners: List<com.moreplex.moreplexplus.domain.model.AdBanner> = emptyList(),
     val categories: List<Category> = emptyList(),
     val isLoadingFeatured: Boolean = true,
     val isLoadingContinueWatching: Boolean = false,
@@ -46,7 +50,11 @@ data class HomeUiState(
     val isLoadingMostWatched: Boolean = false,
     val isLoadingRecent: Boolean = false,
     val isLoadingCategories: Boolean = false,
-    val error: String? = null
+    val error: String? = null,
+    val listActionMessage: String? = null,
+    // Like state for the hero slider
+    val likedMovies: List<Int> = emptyList(),
+    val likeCounts: Map<Int, Int> = emptyMap()
 )
 
 @HiltViewModel
@@ -58,8 +66,93 @@ class HomeViewModel @Inject constructor(
     private val getRecentMoviesUseCase: GetRecentMoviesUseCase,
     private val getCategoriesUseCase: GetCategoriesUseCase,
     private val getCategoryMoviesUseCase: GetCategoryMoviesUseCase,
+    private val getAdBannersUseCase: GetAdBannersUseCase,
+    private val userRepository: com.moreplex.moreplexplus.domain.repository.UserRepository,
+    private val movieRepository: com.moreplex.moreplexplus.domain.repository.MovieRepository,
     private val preferencesManager: PreferencesManager
 ) : ViewModel() {
+
+    fun addToMyList(movie: Movie) {
+        viewModelScope.launch {
+            val profileId = preferencesManager.profileId.first()
+            if (profileId.isNullOrBlank()) {
+                _uiState.update { it.copy(listActionMessage = "Select a profile first") }
+                return@launch
+            }
+            userRepository.addToMyList(profileId, movie.slug).fold(
+                onSuccess = { _uiState.update { it.copy(listActionMessage = "Added to My List") } },
+                onFailure = { e -> _uiState.update { it.copy(listActionMessage = e.message ?: "Could not add to My List") } }
+            )
+        }
+    }
+
+    /// Loads the like status of the featured/hero movies so the heart reflects server state.
+    fun loadFeaturedLikeStatus() {
+        viewModelScope.launch {
+            val profileId = preferencesManager.profileId.first()
+            if (profileId.isNullOrBlank()) return@launch
+            val featured = _uiState.value.featuredMovies.filter { it.canLike }
+            if (featured.isEmpty()) return@launch
+            val likedIds = featured.mapNotNull { movie ->
+                movieRepository.getLikeStatus(profileId, movie.slug).getOrNull()
+                    ?.takeIf { it }?.let { movie.id }
+            }
+            _uiState.update { it.copy(likedMovies = likedIds) }
+        }
+    }
+
+    fun loadFeaturedLikeCounts() {
+        viewModelScope.launch {
+            val featured = _uiState.value.featuredMovies.filter { it.canLike }
+            if (featured.isEmpty()) return@launch
+            val counts = mutableMapOf<Int, Int>()
+            featured.forEach { movie ->
+                counts[movie.id] = movieRepository.getLikesCount(movie.slug).getOrNull() ?: 0
+            }
+            _uiState.update { it.copy(likeCounts = counts) }
+        }
+    }
+
+    fun toggleLike(movie: Movie) {
+        viewModelScope.launch {
+            val profileId = preferencesManager.profileId.first()
+            if (profileId.isNullOrBlank()) {
+                _uiState.update { it.copy(listActionMessage = "Select a profile first") }
+                return@launch
+            }
+            // Optimistic flip so the heart + count react instantly.
+            val wasLiked = _uiState.value.likedMovies.contains(movie.id)
+            _uiState.update {
+                val counts = it.likeCounts.toMutableMap()
+                counts[movie.id] = ((counts[movie.id] ?: 0) + if (wasLiked) -1 else 1).coerceAtLeast(0)
+                it.copy(
+                    likedMovies = if (wasLiked) it.likedMovies - movie.id else it.likedMovies + movie.id,
+                    likeCounts = counts
+                )
+            }
+            movieRepository.toggleLike(profileId, movie.slug).fold(
+                onSuccess = { liked ->
+                    _uiState.update {
+                        val set = if (liked) it.likedMovies + movie.id else it.likedMovies - movie.id
+                        it.copy(likedMovies = set.distinct())
+                    }
+                },
+                onFailure = {
+                    // Revert both the heart and the count on failure
+                    _uiState.update {
+                        val counts = it.likeCounts.toMutableMap()
+                        counts[movie.id] = ((counts[movie.id] ?: 0) + if (wasLiked) 1 else -1).coerceAtLeast(0)
+                        it.copy(
+                            likedMovies = if (wasLiked) it.likedMovies + movie.id else it.likedMovies - movie.id,
+                            likeCounts = counts
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    fun clearListActionMessage() = _uiState.update { it.copy(listActionMessage = null) }
 
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
@@ -67,82 +160,120 @@ class HomeViewModel @Inject constructor(
     private var continueWatchingLoaded = false
     private var comingSoonLoaded = false
     private var mostWatchedLoaded = false
+    private var recentLoaded = false
     private var categoriesLoaded = false
+    
+    // Cache timestamps
+    private var comingSoonCacheTime: Long? = null
+    private var continueWatchingCacheTime: Long? = null
+    private val cacheValidityDuration = 300_000L // 5 minutes in milliseconds
 
     init {
-        // Load only essential sections initially
         loadInitialData()
     }
 
     private fun loadInitialData() {
         viewModelScope.launch {
             val profileId = preferencesManager.profileId.first() ?: ""
-            android.util.Log.d("HomeViewModel", "=== LOADING INITIAL DATA === ProfileId: $profileId")
             
             // Load featured movies and continue watching immediately
             launch {
-                android.util.Log.d("HomeViewModel", "Starting Featured Movies load...")
                 _uiState.update { it.copy(isLoadingFeatured = true) }
                 loadFeaturedMovies()
                 _uiState.update { it.copy(isLoadingFeatured = false) }
-                android.util.Log.d("HomeViewModel", "Featured Movies load complete")
             }
             
-            // Load continue watching immediately after featured
+            // Load continue watching with cache check
             launch {
-                android.util.Log.d("HomeViewModel", "Starting Continue Watching load...")
-                _uiState.update { it.copy(isLoadingContinueWatching = true) }
-                loadContinueWatching(profileId)
-                _uiState.update { it.copy(isLoadingContinueWatching = false) }
-                continueWatchingLoaded = true
-                android.util.Log.d("HomeViewModel", "Continue Watching load complete")
+                if (shouldReloadContinueWatching()) {
+                    _uiState.update { it.copy(isLoadingContinueWatching = true) }
+                    loadContinueWatching(profileId)
+                    _uiState.update { it.copy(isLoadingContinueWatching = false) }
+                    continueWatchingLoaded = true
+                    continueWatchingCacheTime = System.currentTimeMillis()
+                }
+            }
+
+            // Load promotional ad banners
+            launch {
+                getAdBannersUseCase().fold(
+                    onSuccess = { banners -> _uiState.update { it.copy(adBanners = banners) } },
+                    onFailure = { }
+                )
             }
         }
+
+        loadComingSoonSection()
+        loadMostWatchedSection()
+        loadRecentSection()
+        loadCategoriesSection()
     }
     
     fun loadComingSoonSection() {
-        if (comingSoonLoaded) return
+        if (!shouldReloadComingSoon()) return
         viewModelScope.launch {
-            android.util.Log.d("HomeViewModel", "Starting Coming Soon load...")
             _uiState.update { it.copy(isLoadingComingSoon = true) }
             loadComingSoonMovies()
             _uiState.update { it.copy(isLoadingComingSoon = false) }
             comingSoonLoaded = true
-            android.util.Log.d("HomeViewModel", "Coming Soon load complete")
+            comingSoonCacheTime = System.currentTimeMillis()
         }
+    }
+    
+    private fun shouldReloadComingSoon(): Boolean {
+        // Reload if never loaded or data is empty
+        if (_uiState.value.comingSoonMovies.isEmpty()) return true
+        // Reload if cache expired
+        val cacheTime = comingSoonCacheTime ?: return true
+        return System.currentTimeMillis() - cacheTime > cacheValidityDuration
+    }
+    
+    private fun shouldReloadContinueWatching(): Boolean {
+        // Always check for new continue watching items
+        val cacheTime = continueWatchingCacheTime ?: return true
+        // Shorter cache for continue watching (1 minute) to catch new progress
+        return System.currentTimeMillis() - cacheTime > 60_000L
     }
     
     fun loadMostWatchedSection() {
         if (mostWatchedLoaded) return
         viewModelScope.launch {
             val profileId = preferencesManager.profileId.first() ?: ""
-            android.util.Log.d("HomeViewModel", "Starting Most Watched load...")
             _uiState.update { it.copy(isLoadingMostWatched = true) }
             loadMostWatchedMovies(profileId)
             _uiState.update { it.copy(isLoadingMostWatched = false) }
             mostWatchedLoaded = true
-            android.util.Log.d("HomeViewModel", "Most Watched load complete")
         }
     }
     
+    fun loadRecentSection() {
+        if (recentLoaded) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingRecent = true) }
+            loadRecentMovies()
+            _uiState.update { it.copy(isLoadingRecent = false) }
+            recentLoaded = true
+        }
+    }
+
     fun loadCategoriesSection() {
         if (categoriesLoaded) return
         viewModelScope.launch {
-            android.util.Log.d("HomeViewModel", "Starting Categories load...")
             _uiState.update { it.copy(isLoadingCategories = true) }
             loadCategories()
             _uiState.update { it.copy(isLoadingCategories = false) }
             categoriesLoaded = true
-            android.util.Log.d("HomeViewModel", "Categories load complete")
         }
     }
     
     fun retry() {
-        android.util.Log.d("HomeViewModel", "Retrying all sections...")
         continueWatchingLoaded = false
         comingSoonLoaded = false
         mostWatchedLoaded = false
+        recentLoaded = false
         categoriesLoaded = false
+        comingSoonCacheTime = null
+        continueWatchingCacheTime = null
         _uiState.update { it.copy(error = null) }
         loadInitialData()
     }
@@ -152,34 +283,29 @@ class HomeViewModel @Inject constructor(
             when (result) {
                 is Resource.Success -> {
                     val movies = result.data ?: emptyList()
-                    android.util.Log.d("HomeViewModel", "Featured movies loaded: ${movies.size}")
                     _uiState.update { it.copy(featuredMovies = movies) }
+                    loadFeaturedLikeStatus()
+                    loadFeaturedLikeCounts()
                 }
                 is Resource.Error -> {
-                    android.util.Log.e("HomeViewModel", "Featured movies error: ${result.message}")
                     _uiState.update { it.copy(error = result.message) }
                 }
                 is Resource.Loading -> {
-                    android.util.Log.d("HomeViewModel", "Loading featured movies...")
                 }
             }
         }
     }
 
     private suspend fun loadContinueWatching(profileId: String) {
-        android.util.Log.d("HomeViewModel", "Loading continue watching for profileId: $profileId")
         getContinueWatchingUseCase(profileId).collect { result ->
             when (result) {
                 is Resource.Success -> {
                     val items = result.data ?: emptyList()
-                    android.util.Log.d("HomeViewModel", "Continue watching loaded: ${items.size}")
                     _uiState.update { it.copy(continueWatching = items) }
                 }
                 is Resource.Error -> {
-                    android.util.Log.e("HomeViewModel", "Continue watching error: ${result.message}")
                 }
                 is Resource.Loading -> {
-                    android.util.Log.d("HomeViewModel", "Loading continue watching...")
                 }
             }
         }
@@ -190,14 +316,11 @@ class HomeViewModel @Inject constructor(
             when (result) {
                 is Resource.Success -> {
                     val movies = result.data ?: emptyList()
-                    android.util.Log.d("HomeViewModel", "Coming soon movies loaded: ${movies.size}")
                     _uiState.update { it.copy(comingSoonMovies = movies) }
                 }
                 is Resource.Error -> {
-                    android.util.Log.e("HomeViewModel", "Coming soon error: ${result.message}")
                 }
                 is Resource.Loading -> {
-                    android.util.Log.d("HomeViewModel", "Loading coming soon...")
                 }
             }
         }
@@ -205,24 +328,19 @@ class HomeViewModel @Inject constructor(
 
     private suspend fun loadMostWatchedMovies(profileId: String) {
         try {
-            android.util.Log.d("HomeViewModel", "Loading most watched movies for profileId: $profileId")
             getMostWatchedMoviesUseCase(profileId).collect { result ->
                 when (result) {
                     is Resource.Success -> {
                         val movies = result.data ?: emptyList()
-                        android.util.Log.d("HomeViewModel", "Most watched movies loaded: ${movies.size}")
                         _uiState.update { it.copy(mostWatchedMovies = movies) }
                     }
                     is Resource.Error -> {
-                        android.util.Log.e("HomeViewModel", "Most watched error: ${result.message}")
                     }
                     is Resource.Loading -> {
-                        android.util.Log.d("HomeViewModel", "Loading most watched...")
                     }
                 }
             }
         } catch (e: Exception) {
-            android.util.Log.e("HomeViewModel", "Most watched exception: ${e.message}", e)
         }
     }
 
@@ -231,70 +349,56 @@ class HomeViewModel @Inject constructor(
             when (result) {
                 is Resource.Success -> {
                     val movies = result.data ?: emptyList()
-                    android.util.Log.d("HomeViewModel", "Recent movies loaded: ${movies.size}")
                     _uiState.update { it.copy(recentMovies = movies) }
                 }
                 is Resource.Error -> {
-                    android.util.Log.e("HomeViewModel", "Recent movies error: ${result.message}")
                 }
                 is Resource.Loading -> {
-                    android.util.Log.d("HomeViewModel", "Loading recent movies...")
                 }
             }
         }
     }
 
-    private suspend fun loadCategories() {
-        android.util.Log.d("HomeViewModel", "Loading categories for ${CATEGORY_SLUGS.size} slugs")
+    private suspend fun loadCategories() = coroutineScope {
         _uiState.update { it.copy(isLoadingCategories = true) }
-        
-        val categoriesWithMovies = mutableListOf<Category>()
-        
-        CATEGORY_SLUGS.forEachIndexed { index, slug ->
-            try {
-                android.util.Log.d("HomeViewModel", "Fetching movies for category: $slug")
-                getCategoryMoviesUseCase(slug, 1).collect { result ->
-                    when (result) {
-                        is Resource.Success -> {
-                            val movies = result.data ?: emptyList()
-                            android.util.Log.d("HomeViewModel", "Category '$slug' loaded: ${movies.size} movies")
-                            
+
+        // Fetch all category slugs concurrently. Results are kept in a fixed-size,
+        // index-positioned array so the displayed order always matches CATEGORY_SLUGS,
+        // regardless of which network call finishes first.
+        val results = arrayOfNulls<Category>(CATEGORY_SLUGS.size)
+
+        CATEGORY_SLUGS.mapIndexed { index, slug ->
+            launch {
+                try {
+                    getCategoryMoviesUseCase(slug, 1).collect { result ->
+                        if (result is Resource.Success) {
+                            val movies = result.data?.movies ?: emptyList()
                             if (movies.isNotEmpty()) {
-                                // Create category with movies
-                                val category = Category(
+                                results[index] = Category(
                                     id = index,
-                                    name = slug.replace("-", " ").split(" ").joinToString(" ") { 
-                                        it.replaceFirstChar { char -> char.uppercase() } 
+                                    name = slug.replace("-", " ").split(" ").joinToString(" ") {
+                                        it.replaceFirstChar { c -> c.uppercase() }
                                     },
                                     slug = slug,
                                     movies = movies
                                 )
-                                categoriesWithMovies.add(category)
-                                _uiState.update { it.copy(categories = categoriesWithMovies.toList()) }
+                                // Emit progressively in fixed order as each call lands
+                                _uiState.update { it.copy(categories = results.filterNotNull()) }
                             }
                         }
-                        is Resource.Error -> {
-                            android.util.Log.e("HomeViewModel", "Category '$slug' error: ${result.message}")
-                        }
-                        is Resource.Loading -> {
-                            android.util.Log.d("HomeViewModel", "Loading category: $slug")
-                        }
                     }
+                } catch (e: Exception) {
                 }
-            } catch (e: Exception) {
-                android.util.Log.e("HomeViewModel", "Exception loading category '$slug': ${e.message}", e)
             }
-        }
-        
+        }.joinAll()
+
         _uiState.update { it.copy(isLoadingCategories = false) }
-        android.util.Log.d("HomeViewModel", "Categories loading complete: ${categoriesWithMovies.size} categories with movies")
     }
     
     fun checkProfileSelected(onResult: (Boolean) -> Unit) {
         viewModelScope.launch {
             val profileId = preferencesManager.profileId.first()
             val hasProfile = !profileId.isNullOrEmpty()
-            android.util.Log.d("HomeViewModel", "Profile check - ID: $profileId, hasProfile: $hasProfile")
             onResult(hasProfile)
         }
     }

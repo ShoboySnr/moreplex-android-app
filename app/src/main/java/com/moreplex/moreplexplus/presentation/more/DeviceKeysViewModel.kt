@@ -57,7 +57,7 @@ class DeviceKeysViewModel @Inject constructor(
                 onSuccess = { newKey ->
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        successMessage = "Device key generated successfully: ${newKey.keyCode}"
+                        successMessage = "Device key generated successfully: ${newKey.apiKey}"
                     )
                     // Reload device keys
                     loadDeviceKeys()

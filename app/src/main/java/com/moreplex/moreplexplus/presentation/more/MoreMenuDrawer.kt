@@ -42,18 +42,17 @@ fun MoreMenuBottomSheet(
     modifier: Modifier = Modifier
 ) {
     val menuItems = listOf(
-        MenuItem("Switch Profile", Icons.Default.SwapHoriz, "switch_profile"),
-        MenuItem("My Profile", Icons.Default.Person, "my_profile", showDivider = true),
-        MenuItem("My List", Icons.Default.Favorite, "my_list"),
-        MenuItem("Subscriptions", Icons.Default.CardMembership, "subscriptions"),
-        MenuItem("Notifications", Icons.Default.Notifications, "notifications"),
-        MenuItem("Device Keys", Icons.Default.Key, "device_keys"),
-        MenuItem("Decoders", Icons.Default.Devices, "decoders"),
-        MenuItem("Reset Password", Icons.Default.Lock, "reset_password"),
-        MenuItem("Security", Icons.Default.Security, "security"),
-        MenuItem("Help and Contact Us", Icons.Default.Help, "contact_us", showDivider = true),
-        MenuItem("Logout", Icons.Default.Logout, "logout")
+        MenuItem(com.moreplex.moreplexplus.core.i18n.tr("NavBar.switch_profile"), Icons.Default.SwapHoriz, "switch_profile"),
+        MenuItem(com.moreplex.moreplexplus.core.i18n.tr("NavBar.my_profile"), Icons.Default.Person, "my_profile", showDivider = true),
+        MenuItem(com.moreplex.moreplexplus.core.i18n.tr("NavBar.account_settings"), Icons.Default.Settings, "account_settings"),
+        MenuItem(com.moreplex.moreplexplus.core.i18n.tr("all_movies"), Icons.Default.Movie, "all_movies"),
+        MenuItem(com.moreplex.moreplexplus.core.i18n.tr("NavBar.my_list"), Icons.Default.Favorite, "my_list"),
+        MenuItem(com.moreplex.moreplexplus.core.i18n.tr("play_offline"), Icons.Default.FolderOpen, "offline_movies"),
+        MenuItem(com.moreplex.moreplexplus.core.i18n.tr("NavBar.dish_tv"), Icons.Default.SettingsInputAntenna, "dish_tv"),
+        MenuItem(com.moreplex.moreplexplus.core.i18n.tr("contact_us"), Icons.Default.Help, "contact_us", showDivider = true),
+        MenuItem(com.moreplex.moreplexplus.core.i18n.tr("log_out"), Icons.Default.Logout, "logout")
     )
+    val context = androidx.compose.ui.platform.LocalContext.current
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -147,7 +146,21 @@ fun MoreMenuBottomSheet(
                 items(menuItems) { item ->
                     MenuItemRow(
                         item = item,
-                        onClick = { onMenuItemClick(item.route) }
+                        onClick = {
+                            if (item.route == "dish_tv") {
+                                // Open the DISH TV site externally (matches frontend's external link)
+                                try {
+                                    context.startActivity(
+                                        android.content.Intent(
+                                            android.content.Intent.ACTION_VIEW,
+                                            android.net.Uri.parse("http://www.moreplextv.com/")
+                                        )
+                                    )
+                                } catch (_: Exception) { }
+                            } else {
+                                onMenuItemClick(item.route)
+                            }
+                        }
                     )
                     if (item.showDivider) {
                         Divider(

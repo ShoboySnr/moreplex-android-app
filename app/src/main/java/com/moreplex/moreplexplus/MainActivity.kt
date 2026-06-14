@@ -1,6 +1,8 @@
 package com.moreplex.moreplexplus
 
+import android.os.Build
 import android.os.Bundle
+import androidx.compose.ui.unit.dp
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -28,12 +30,27 @@ class MainActivity : ComponentActivity() {
     
     @Inject
     lateinit var preferencesManager: PreferencesManager
+
+    @Inject
+    lateinit var localizationManager: com.moreplex.moreplexplus.core.i18n.LocalizationManager
     
+    private val requestNotificationPermission =
+        registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { /* no-op */ }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        
+
         enableEdgeToEdge()
         WindowCompat.setDecorFitsSystemWindows(window, false)
+
+        // Android 13+ requires runtime permission to post notifications
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) {
+                requestNotificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
         
         setContent {
             MoreplexPlusTheme {
@@ -42,25 +59,55 @@ class MainActivity : ComponentActivity() {
                     color = Color.Black,
                     darkIcons = false
                 )
-                
+
+                // Active locale → Localizer, provided down the tree. Switching the
+                // stored locale recomposes the whole app into the new language instantly.
+                val locale by preferencesManager.locale.collectAsState(initial = "en")
+                val localizer by androidx.compose.runtime.produceState(
+                    initialValue = com.moreplex.moreplexplus.core.i18n.Localizer.EMPTY,
+                    key1 = locale
+                ) {
+                    value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        localizationManager.load(locale)
+                    }
+                }
+
+                val mainViewModel: com.moreplex.moreplexplus.presentation.main.MainViewModel = hiltViewModel()
                 val isLoggedIn by preferencesManager.isLoggedIn.collectAsState(initial = null)
                 val profileId by preferencesManager.profileId.collectAsState(initial = null)
+                val subscriptionCheckState by mainViewModel.subscriptionCheckState.collectAsState()
                 
-                // Only show content when login state is determined
-                if (isLoggedIn != null) {
-                    // Determine start destination based on login and profile state
+                // Check subscription status when user is logged in
+                LaunchedEffect(isLoggedIn) {
+                    if (isLoggedIn == true) {
+                        mainViewModel.checkSubscriptionStatus()
+                    }
+                }
+                
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.moreplex.moreplexplus.core.i18n.LocalLocalizer provides localizer
+                ) {
+                // Wait until login state is known AND (for logged-in users) the subscription
+                // check has resolved, so the start destination is computed once and the
+                // NavHost isn't recreated mid-session (which caused the screen to load twice).
+                val authResolved = isLoggedIn == false ||
+                        (isLoggedIn == true && !subscriptionCheckState.isLoading)
+
+                if (isLoggedIn != null && authResolved) {
                     val startDestination = when {
-                        isLoggedIn != true -> Screen.Welcome.route  // Show Welcome screen first
+                        isLoggedIn != true -> Screen.Welcome.route
+                        subscriptionCheckState.hasActiveSubscription == false -> Screen.SelectPlan.route
                         profileId != null && profileId?.isNotEmpty() == true -> Screen.Home.route
                         else -> Screen.BrowseProfiles.route
                     }
-                    
+
                     Surface(
                         modifier = Modifier.fillMaxSize(),
                         color = MaterialTheme.colorScheme.background
                     ) {
-                        // Use key to restart NavHost when login or profile state changes
-                        androidx.compose.runtime.key(isLoggedIn to profileId) {
+                        // Key only on auth state: recreate the graph on login/logout,
+                        // never on transient subscription/profile changes.
+                        androidx.compose.runtime.key(isLoggedIn) {
                             val navController = rememberNavController()
                             NavGraph(
                                 navController = navController,
@@ -68,6 +115,23 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     }
+                } else {
+                    // Determining auth/subscription — show a loader instead of a premature screen
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = MaterialTheme.colorScheme.background
+                    ) {
+                        androidx.compose.foundation.layout.Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = androidx.compose.ui.Alignment.Center
+                        ) {
+                            com.moreplex.moreplexplus.presentation.components.ThreeDotsLoader(
+                                dotSize = 10.dp,
+                                dotColor = Color(0xFFE50914)
+                            )
+                        }
+                    }
+                }
                 }
             }
         }

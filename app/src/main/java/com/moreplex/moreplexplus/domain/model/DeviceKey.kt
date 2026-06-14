@@ -2,11 +2,23 @@ package com.moreplex.moreplexplus.domain.model
 
 data class DeviceKey(
     val id: Int,
-    val keyCode: String,
+    val apiKey: String,
     val deviceName: String?,
-    val status: String,
-    val createdAt: String,
+    val deviceType: String?,
+    val isActive: Boolean,
+    val requestCount: Int,
+    val lastUsedAt: String?,
+    val createdAt: String?,
     val expiresAt: String?
+)
+
+data class Device(
+    val id: Int,
+    val name: String,
+    val platform: String?,
+    val browser: String?,
+    val lastWatched: Long?,
+    val isCurrent: Boolean
 )
 
 data class Decoder(

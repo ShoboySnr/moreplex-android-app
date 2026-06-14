@@ -51,18 +51,20 @@ class CategoryDetailViewModel @Inject constructor(
                 _uiState.update { it.copy(isLoadingMore = true) }
             }
 
-            android.util.Log.d("CategoryDetailVM", "Loading movies for '$categorySlug', page: $page")
 
             getCategoryMoviesUseCase(categorySlug, page).collect { result ->
                 when (result) {
                     is Resource.Success -> {
-                        val newMovies = result.data ?: emptyList()
-                        android.util.Log.d("CategoryDetailVM", "Loaded ${newMovies.size} movies for page $page")
+                        val paginatedMovies = result.data
+                        val newMovies = paginatedMovies?.movies ?: emptyList()
                         
                         val updatedMovies = if (isInitial) {
                             newMovies
                         } else {
-                            _uiState.value.movies + newMovies
+                            // Avoid duplicates
+                            val existingIds = _uiState.value.movies.map { it.id }.toSet()
+                            val uniqueNewMovies = newMovies.filter { it.id !in existingIds }
+                            _uiState.value.movies + uniqueNewMovies
                         }
                         
                         _uiState.update {
@@ -70,14 +72,13 @@ class CategoryDetailViewModel @Inject constructor(
                                 movies = updatedMovies,
                                 isLoading = false,
                                 isLoadingMore = false,
-                                currentPage = page,
-                                hasMorePages = newMovies.isNotEmpty(),
+                                currentPage = paginatedMovies?.currentPage ?: page,
+                                hasMorePages = paginatedMovies?.hasMore ?: false,
                                 error = null
                             )
                         }
                     }
                     is Resource.Error -> {
-                        android.util.Log.e("CategoryDetailVM", "Error loading movies: ${result.message}")
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
@@ -87,7 +88,6 @@ class CategoryDetailViewModel @Inject constructor(
                         }
                     }
                     is Resource.Loading -> {
-                        android.util.Log.d("CategoryDetailVM", "Loading movies...")
                     }
                 }
             }

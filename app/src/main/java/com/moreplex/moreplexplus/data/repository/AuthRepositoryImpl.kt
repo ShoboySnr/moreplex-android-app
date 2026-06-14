@@ -1,9 +1,11 @@
 package com.moreplex.moreplexplus.data.repository
 
+import com.google.gson.Gson
 import com.moreplex.moreplexplus.core.util.Constants
 import com.moreplex.moreplexplus.core.util.Resource
 import com.moreplex.moreplexplus.data.local.preferences.PreferencesManager
 import com.moreplex.moreplexplus.data.remote.api.MoreplexApiService
+import com.moreplex.moreplexplus.data.remote.dto.auth.ErrorResponse
 import com.moreplex.moreplexplus.data.remote.dto.auth.LoginRequest
 import com.moreplex.moreplexplus.data.remote.dto.auth.RegisterRequest
 import com.moreplex.moreplexplus.domain.model.Subscription
@@ -37,6 +39,13 @@ class AuthRepositoryImpl @Inject constructor(
                 if (authResponse.status.contains("success", ignoreCase = true)) {
                     preferencesManager.saveAuthToken(authResponse.message.token)
                     preferencesManager.saveUserId(authResponse.message.user.id)
+                    preferencesManager.saveUserEmail(authResponse.message.user.email)
+                    authResponse.message.user.firstname?.takeIf { it.isNotBlank() }?.let {
+                        preferencesManager.saveUserFirstName(it)
+                    }
+                    authResponse.message.user.country?.takeIf { it.isNotBlank() }?.let {
+                        preferencesManager.saveUserCountry(it)
+                    }
                     preferencesManager.saveLoginState(true)
                     
                     val user = User(
@@ -65,10 +74,34 @@ class AuthRepositoryImpl @Inject constructor(
                     emit(Resource.Error(authResponse.status))
                 }
             } else {
-                emit(Resource.Error(response.message() ?: Constants.ErrorMessages.UNKNOWN_ERROR))
+                // Parse error response body
+                val errorMessage = try {
+                    val errorBody = response.errorBody()?.string()
+                    if (errorBody != null) {
+                        val errorResponse = Gson().fromJson(errorBody, ErrorResponse::class.java)
+                        errorResponse.message
+                    } else {
+                        response.message() ?: Constants.ErrorMessages.UNKNOWN_ERROR
+                    }
+                } catch (e: Exception) {
+                    response.message() ?: Constants.ErrorMessages.UNKNOWN_ERROR
+                }
+                emit(Resource.Error(errorMessage))
             }
         } catch (e: HttpException) {
-            emit(Resource.Error(e.localizedMessage ?: Constants.ErrorMessages.SERVER_ERROR))
+            // Parse error response from HttpException
+            val errorMessage = try {
+                val errorBody = e.response()?.errorBody()?.string()
+                if (errorBody != null) {
+                    val errorResponse = Gson().fromJson(errorBody, ErrorResponse::class.java)
+                    errorResponse.message
+                } else {
+                    e.localizedMessage ?: Constants.ErrorMessages.SERVER_ERROR
+                }
+            } catch (parseException: Exception) {
+                e.localizedMessage ?: Constants.ErrorMessages.SERVER_ERROR
+            }
+            emit(Resource.Error(errorMessage))
         } catch (e: IOException) {
             emit(Resource.Error(Constants.ErrorMessages.NETWORK_ERROR))
         } catch (e: Exception) {
@@ -88,15 +121,23 @@ class AuthRepositoryImpl @Inject constructor(
         
         try {
             val locale = preferencesManager.locale.first()
+            // Split name into firstname and surname
+            val nameParts = name.trim().split(" ", limit = 2)
+            val firstname = nameParts.getOrNull(0) ?: name
+            val surname = nameParts.getOrNull(1) ?: ""
+            
             val response = api.register(
                 locale = locale,
                 request = RegisterRequest(
-                    name = name,
+                    firstname = firstname,
+                    surname = surname,
                     email = email,
-                    password = password,
-                    passwordConfirmation = passwordConfirmation,
                     country = country,
+                    password = password,
+                    confirmPassword = passwordConfirmation,
                     voucherCode = voucherCode,
+                    username = email,
+                    phone = (1000000000L..9999999999L).random().toString(),
                     locale = locale
                 )
             )
@@ -107,6 +148,13 @@ class AuthRepositoryImpl @Inject constructor(
                 if (authResponse.status.contains("success", ignoreCase = true)) {
                     preferencesManager.saveAuthToken(authResponse.message.token)
                     preferencesManager.saveUserId(authResponse.message.user.id)
+                    preferencesManager.saveUserEmail(authResponse.message.user.email)
+                    authResponse.message.user.firstname?.takeIf { it.isNotBlank() }?.let {
+                        preferencesManager.saveUserFirstName(it)
+                    }
+                    authResponse.message.user.country?.takeIf { it.isNotBlank() }?.let {
+                        preferencesManager.saveUserCountry(it)
+                    }
                     preferencesManager.saveLoginState(true)
                     
                     val user = User(
@@ -287,32 +335,52 @@ class AuthRepositoryImpl @Inject constructor(
             val response = api.getCurrentUser(locale)
             
             if (response.isSuccessful && response.body() != null) {
-                val authResponse = response.body()!!
+                val userResponse = response.body()!!
                 
-                if (authResponse.status.contains("success", ignoreCase = true)) {
+                if (userResponse.status && userResponse.data != null) {
+                    val userDto = userResponse.data
+                    preferencesManager.saveUserEmail(userDto.email)
+                    userDto.firstname?.takeIf { it.isNotBlank() }?.let {
+                        preferencesManager.saveUserFirstName(it)
+                    }
+                    userDto.country?.takeIf { it.isNotBlank() }?.let {
+                        preferencesManager.saveUserCountry(it)
+                    }
+
+                    // Map all subscriptions from sub_data (like frontend)
+                    val allSubscriptions = userResponse.subData?.map { dto ->
+                        Subscription(
+                            id = dto.id,
+                            packageName = dto.packageName?.takeIf { it.isNotBlank() }
+                                ?: if (dto.paymentProvider.equals("voucher", ignoreCase = true)) "Voucher Subscription" else "Subscription",
+                            period = dto.period ?: "Monthly",
+                            amount = dto.amount ?: "0.00",
+                            status = dto.status,
+                            startDate = dto.startDate,
+                            endDate = dto.endDate,
+                            paymentProvider = dto.paymentProvider,
+                            createdAt = dto.createdAt ?: "",
+                            packageId = dto.packageId,
+                            code = dto.code,
+                            type = dto.type
+                        )
+                    }
+                    
+                    // Get first subscription for backward compatibility
+                    val subscription = allSubscriptions?.firstOrNull()
+                    
                     val user = User(
-                        id = authResponse.message.user.id,
-                        name = authResponse.message.user.name,
-                        email = authResponse.message.user.email,
-                        country = authResponse.message.user.country,
-                        emailVerifiedAt = authResponse.message.user.emailVerifiedAt,
-                        subscription = authResponse.message.user.subscription?.let {
-                            Subscription(
-                                id = it.id,
-                                packageName = it.packageName ?: "Unknown Package",
-                                period = it.period ?: "Monthly",
-                                amount = it.amount ?: "0.00",
-                                status = it.status,
-                                startDate = it.startDate,
-                                endDate = it.endDate,
-                                paymentProvider = it.paymentProvider,
-                                createdAt = it.createdAt ?: ""
-                            )
-                        }
+                        id = userDto.id,
+                        name = userDto.name,
+                        email = userDto.email,
+                        country = userDto.country,
+                        emailVerifiedAt = userDto.emailVerifiedAt,
+                        subscription = subscription,
+                        subscriptions = allSubscriptions  // All subscriptions (sub_data)
                     )
                     emit(Resource.Success(user))
                 } else {
-                    emit(Resource.Error(authResponse.status))
+                    emit(Resource.Error(userResponse.message))
                 }
             } else {
                 emit(Resource.Error(response.message() ?: Constants.ErrorMessages.UNKNOWN_ERROR))

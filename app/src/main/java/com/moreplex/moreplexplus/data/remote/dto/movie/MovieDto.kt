@@ -93,7 +93,11 @@ data class MovieDto(
     
     // Subtitles
     @SerializedName("subtitles")
-    val subtitles: List<SubtitleDto>?
+    val subtitles: List<SubtitleDto>?,
+
+    // Admin-configured related movies
+    @SerializedName("related_movies")
+    val relatedMovies: List<MovieDto>? = null
 )
 
 data class CoverImageDto(
@@ -141,6 +145,10 @@ data class SimpleMoviesResponse(
 data class PaginatedMoviesData(
     @SerializedName("current_page")
     val currentPage: Int?,
+    @SerializedName("last_page")
+    val lastPage: Int?,
+    @SerializedName("per_page")
+    val perPage: Int?,
     @SerializedName("data")
     @JsonAdapter(MovieListDeserializer::class)
     val data: List<MovieDto>?,
@@ -167,7 +175,6 @@ class MovieListDeserializer : JsonDeserializer<List<MovieDto>> {
                             list.add(it)
                         }
                     } catch (e: Exception) {
-                        android.util.Log.e("MovieListDeserializer", "Error deserializing movie: ${e.message}")
                     }
                 }
                 list

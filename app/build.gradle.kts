@@ -81,6 +81,9 @@ dependencies {
     implementation(libs.androidx.material3)
     implementation("androidx.compose.material:material-icons-extended:1.6.0")
     
+    // Material Components (required by OPay SDK)
+    implementation("com.google.android.material:material:1.11.0")
+    
     // Navigation
     implementation("androidx.navigation:navigation-compose:2.7.7")
     
@@ -120,7 +123,11 @@ dependencies {
     // Media3 ExoPlayer - Video Streaming
     implementation("androidx.media3:media3-exoplayer:1.2.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.2.1")
+    implementation("androidx.media3:media3-datasource:1.2.1")
     implementation("androidx.media3:media3-ui:1.2.1")
+
+    // Storage Access Framework — offline movies from a user-selected folder
+    implementation("androidx.documentfile:documentfile:1.0.1")
     
     // Accompanist - System UI Controller & Pager
     implementation("com.google.accompanist:accompanist-systemuicontroller:0.32.0")
@@ -129,10 +136,20 @@ dependencies {
     
     // Splash Screen
     implementation("androidx.core:core-splashscreen:1.0.1")
-    
+
+    // Firebase Cloud Messaging (push notifications)
+    // NOTE: requires app/google-services.json and the com.google.gms.google-services
+    // plugin to be applied before push delivery works at runtime. See FCM setup notes.
+    implementation("com.google.firebase:firebase-messaging:23.4.1")
+
     // Play Core library for in-app updates
     implementation("com.google.android.play:app-update:2.1.0")
     implementation("com.google.android.play:app-update-ktx:2.1.0")
+
+    // OPay Checkout SDK (AAR) — via flatDir so its manifest + resources are merged,
+    // not just the classes. `implementation(files(...))` would compile but fail at
+    // runtime ("OPay SDK not installed") because PaymentWebActivity wouldn't be registered.
+    implementation(mapOf("name" to "Android_SDK", "ext" to "aar"))
     
     // Testing
     testImplementation(libs.junit)

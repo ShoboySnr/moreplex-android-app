@@ -30,7 +30,6 @@ class LiveTVRepositoryImpl @Inject constructor(
         
         try {
             val languageCode = preferencesManager.locale.first()
-            android.util.Log.d("LiveTVRepository", "getLiveChannels - category: $category, page: $page, slug: $slug, languageCode: $languageCode")
             
             val response = api.getLiveChannels(
                 languageCode = languageCode,
@@ -39,11 +38,9 @@ class LiveTVRepositoryImpl @Inject constructor(
                 slug = slug
             )
             
-            android.util.Log.d("LiveTVRepository", "getLiveChannels - Response code: ${response.code()}")
             
             if (response.isSuccessful && response.body() != null) {
                 val channelsResponse = response.body()!!
-                android.util.Log.d("LiveTVRepository", "getLiveChannels - Status: ${channelsResponse.status}")
                 
                 val isSuccess = when (val status = channelsResponse.status) {
                     is Boolean -> status
@@ -64,24 +61,18 @@ class LiveTVRepositoryImpl @Inject constructor(
                         )
                     }
                     
-                    android.util.Log.d("LiveTVRepository", "getLiveChannels - Found ${channels.size} channels")
                     emit(Resource.Success(Pair(channels, pagination)))
                 } else {
-                    android.util.Log.e("LiveTVRepository", "getLiveChannels - Status not success: ${channelsResponse.status}")
                     emit(Resource.Error(channelsResponse.status?.toString() ?: "Unknown error"))
                 }
             } else {
-                android.util.Log.e("LiveTVRepository", "getLiveChannels - Response not successful: ${response.code()}")
                 emit(Resource.Error(response.message() ?: Constants.ErrorMessages.UNKNOWN_ERROR))
             }
         } catch (e: HttpException) {
-            android.util.Log.e("LiveTVRepository", "getLiveChannels - HTTP Exception: ${e.code()}", e)
             emit(Resource.Error(e.localizedMessage ?: Constants.ErrorMessages.SERVER_ERROR))
         } catch (e: IOException) {
-            android.util.Log.e("LiveTVRepository", "getLiveChannels - IO Exception: ${e.message}", e)
             emit(Resource.Error(Constants.ErrorMessages.NETWORK_ERROR))
         } catch (e: Exception) {
-            android.util.Log.e("LiveTVRepository", "getLiveChannels - Exception: ${e.message}", e)
             emit(Resource.Error(e.localizedMessage ?: Constants.ErrorMessages.UNKNOWN_ERROR))
         }
     }
@@ -91,15 +82,12 @@ class LiveTVRepositoryImpl @Inject constructor(
         
         try {
             val locale = preferencesManager.locale.first()
-            android.util.Log.d("LiveTVRepository", "getChannelCategories - locale: $locale")
             
             val response = api.getChannelCategories(locale)
             
-            android.util.Log.d("LiveTVRepository", "getChannelCategories - Response code: ${response.code()}")
             
             if (response.isSuccessful && response.body() != null) {
                 val categoriesResponse = response.body()!!
-                android.util.Log.d("LiveTVRepository", "getChannelCategories - Status: ${categoriesResponse.status}")
                 
                 val isSuccess = when (val status = categoriesResponse.status) {
                     is Boolean -> status
@@ -116,24 +104,18 @@ class LiveTVRepositoryImpl @Inject constructor(
                             slug = dto.slug
                         )
                     }
-                    android.util.Log.d("LiveTVRepository", "getChannelCategories - Found ${categories.size} categories")
                     emit(Resource.Success(categories))
                 } else {
-                    android.util.Log.e("LiveTVRepository", "getChannelCategories - Status not success: ${categoriesResponse.status}")
                     emit(Resource.Error(categoriesResponse.status?.toString() ?: "Unknown error"))
                 }
             } else {
-                android.util.Log.e("LiveTVRepository", "getChannelCategories - Response not successful: ${response.code()}")
                 emit(Resource.Error(response.message() ?: Constants.ErrorMessages.UNKNOWN_ERROR))
             }
         } catch (e: HttpException) {
-            android.util.Log.e("LiveTVRepository", "getChannelCategories - HTTP Exception: ${e.code()}", e)
             emit(Resource.Error(e.localizedMessage ?: Constants.ErrorMessages.SERVER_ERROR))
         } catch (e: IOException) {
-            android.util.Log.e("LiveTVRepository", "getChannelCategories - IO Exception: ${e.message}", e)
             emit(Resource.Error(Constants.ErrorMessages.NETWORK_ERROR))
         } catch (e: Exception) {
-            android.util.Log.e("LiveTVRepository", "getChannelCategories - Exception: ${e.message}", e)
             emit(Resource.Error(e.localizedMessage ?: Constants.ErrorMessages.UNKNOWN_ERROR))
         }
     }
@@ -180,7 +162,32 @@ class LiveTVRepositoryImpl @Inject constructor(
             releasedDate = dto.releasedDate,
             restrictDevice = dto.restrictDevice,
             categoryId = dto.categoryId,
-            categoryName = dto.category?.name
+            categoryName = dto.category?.name,
+            programs = dto.channelProgram?.map { p ->
+                com.moreplex.moreplexplus.domain.model.EpgProgram(
+                    id = p.id,
+                    title = p.title,
+                    description = p.description,
+                    startTime = p.startTime,
+                    endTime = p.endTime,
+                    startMillis = parseEpgTime(p.startTime),
+                    endMillis = parseEpgTime(p.endTime)
+                )
+            } ?: emptyList()
         )
+    }
+
+    // EPG times are returned as UTC "yyyy-MM-dd HH:mm:ss" (or ISO). Parse to epoch millis.
+    private fun parseEpgTime(time: String?): Long? {
+        if (time.isNullOrBlank()) return null
+        val patterns = listOf("yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd'T'HH:mm:ss'Z'", "yyyy-MM-dd'T'HH:mm:ss")
+        for (pattern in patterns) {
+            try {
+                val sdf = java.text.SimpleDateFormat(pattern, java.util.Locale.US)
+                sdf.timeZone = java.util.TimeZone.getTimeZone("UTC")
+                return sdf.parse(time)?.time
+            } catch (_: Exception) { }
+        }
+        return null
     }
 }

@@ -2,7 +2,10 @@ package com.moreplex.moreplexplus.presentation.more
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.moreplex.moreplexplus.core.util.Resource
 import com.moreplex.moreplexplus.domain.model.Subscription
+import com.moreplex.moreplexplus.domain.model.User
+import com.moreplex.moreplexplus.domain.repository.AuthRepository
 import com.moreplex.moreplexplus.domain.repository.UserRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
@@ -18,34 +21,40 @@ data class SubscriptionsUiState(
 
 @HiltViewModel
 class SubscriptionsViewModel @Inject constructor(
-    private val userRepository: UserRepository
+    private val userRepository: UserRepository,
+    private val authRepository: AuthRepository
 ) : ViewModel() {
-    
+
     private val _uiState = MutableStateFlow(SubscriptionsUiState())
     val uiState: StateFlow<SubscriptionsUiState> = _uiState.asStateFlow()
-    
+
     init {
         loadSubscriptions()
     }
-    
+
+    // Subscriptions come from the user's sub_data (like the web frontend's useUser),
+    // not a dedicated /subscriptions endpoint.
     fun loadSubscriptions() {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
-            
-            userRepository.getSubscriptions().fold(
-                onSuccess = { subscriptions ->
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        subscriptions = subscriptions
-                    )
-                },
-                onFailure = { error ->
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        error = error.message ?: "Failed to load subscriptions"
-                    )
+            authRepository.getCurrentUser().collect { result ->
+                when (result) {
+                    is Resource.Loading<*> -> {}
+                    is Resource.Success<*> -> {
+                        val user = result.data as? User
+                        _uiState.value = _uiState.value.copy(
+                            isLoading = false,
+                            subscriptions = user?.subscriptions ?: emptyList()
+                        )
+                    }
+                    is Resource.Error<*> -> {
+                        _uiState.value = _uiState.value.copy(
+                            isLoading = false,
+                            error = result.message ?: "Failed to load subscriptions"
+                        )
+                    }
                 }
-            )
+            }
         }
     }
     

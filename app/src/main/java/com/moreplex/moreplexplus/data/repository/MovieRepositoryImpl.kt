@@ -7,7 +7,10 @@ import com.moreplex.moreplexplus.data.local.preferences.PreferencesManager
 import com.moreplex.moreplexplus.data.remote.api.MoreplexApiService
 import com.moreplex.moreplexplus.domain.model.Category
 import com.moreplex.moreplexplus.domain.model.ContinueWatching
+import com.moreplex.moreplexplus.domain.model.Episode
 import com.moreplex.moreplexplus.domain.model.Movie
+import com.moreplex.moreplexplus.domain.model.PaginatedMovies
+import com.moreplex.moreplexplus.domain.model.Season
 import com.moreplex.moreplexplus.domain.repository.MovieRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -21,7 +24,11 @@ class MovieRepositoryImpl @Inject constructor(
     private val preferencesManager: PreferencesManager
 ) : MovieRepository {
     
-    private fun mapToMovie(dto: com.moreplex.moreplexplus.data.remote.dto.movie.MovieDto, locale: String): Movie {
+    private fun mapToMovie(
+        dto: com.moreplex.moreplexplus.data.remote.dto.movie.MovieDto,
+        locale: String,
+        includeRelated: Boolean = true
+    ): Movie {
         return Movie(
             id = dto.id,
             title = MovieImageHelper.extractMovieTitle(dto, locale),
@@ -74,7 +81,12 @@ class MovieRepositoryImpl @Inject constructor(
                     languageCode = subtitleDto.languageCode,
                     subtitlePath = subtitleDto.subtitlePath
                 )
-            }
+            },
+
+            // Admin-configured related movies (mapped shallow to avoid recursion)
+            relatedMovies = if (includeRelated) {
+                dto.relatedMovies?.map { mapToMovie(it, locale, includeRelated = false) }
+            } else null
         )
     }
     
@@ -83,42 +95,32 @@ class MovieRepositoryImpl @Inject constructor(
         
         try {
             val locale = preferencesManager.locale.first()
-            android.util.Log.d("MovieRepository", "getFeaturedMovies - Calling API with locale: $locale")
             val response = api.getFeaturedMovies(locale)
             
-            android.util.Log.d("MovieRepository", "getFeaturedMovies - Response code: ${response.code()}, successful: ${response.isSuccessful}")
             
             if (response.isSuccessful && response.body() != null) {
                 val moviesResponse = response.body()!!
-                android.util.Log.d("MovieRepository", "getFeaturedMovies - Status: ${moviesResponse.status}")
                 
                 if (moviesResponse.status?.contains("success", ignoreCase = true) == true) {
                     val movieDto = moviesResponse.data
                     
                     if (movieDto != null) {
                         val movie = mapToMovie(movieDto, locale)
-                        android.util.Log.d("MovieRepository", "getFeaturedMovies - Movie mapped: ${movie.title}")
                         emit(Resource.Success(listOf(movie)))
                     } else {
-                        android.util.Log.w("MovieRepository", "getFeaturedMovies - No movie data in response")
                         emit(Resource.Success(emptyList()))
                     }
                 } else {
-                    android.util.Log.e("MovieRepository", "getFeaturedMovies - Status not success: ${moviesResponse.status}")
                     emit(Resource.Error(moviesResponse.status ?: "Unknown error"))
                 }
             } else {
-                android.util.Log.e("MovieRepository", "getFeaturedMovies - Response not successful: ${response.code()} - ${response.message()}")
                 emit(Resource.Error(response.message() ?: Constants.ErrorMessages.UNKNOWN_ERROR))
             }
         } catch (e: HttpException) {
-            android.util.Log.e("MovieRepository", "getFeaturedMovies - HTTP Exception: ${e.code()} - ${e.message()}", e)
             emit(Resource.Error(e.localizedMessage ?: Constants.ErrorMessages.SERVER_ERROR))
         } catch (e: IOException) {
-            android.util.Log.e("MovieRepository", "getFeaturedMovies - IO Exception (Network): ${e.message}", e)
             emit(Resource.Error(Constants.ErrorMessages.NETWORK_ERROR))
         } catch (e: Exception) {
-            android.util.Log.e("MovieRepository", "getFeaturedMovies - Unknown Exception: ${e.message}", e)
             emit(Resource.Error(e.localizedMessage ?: Constants.ErrorMessages.UNKNOWN_ERROR))
         }
     }
@@ -128,36 +130,27 @@ class MovieRepositoryImpl @Inject constructor(
         
         try {
             val locale = preferencesManager.locale.first()
-            android.util.Log.d("MovieRepository", "getRecentMovies - Calling API with locale: $locale")
             val response = api.getRecentMovies(locale)
             
-            android.util.Log.d("MovieRepository", "getRecentMovies - Response code: ${response.code()}, successful: ${response.isSuccessful}")
             
             if (response.isSuccessful && response.body() != null) {
                 val moviesResponse = response.body()!!
-                android.util.Log.d("MovieRepository", "getRecentMovies - Status: ${moviesResponse.status}")
                 
                 if (moviesResponse.status?.contains("success", ignoreCase = true) == true) {
                     val movieDtos = moviesResponse.data?.data ?: emptyList()
-                    android.util.Log.d("MovieRepository", "getRecentMovies - Found ${movieDtos.size} movies")
                     val movies = movieDtos.map { dto -> mapToMovie(dto, locale) }
                     emit(Resource.Success(movies))
                 } else {
-                    android.util.Log.e("MovieRepository", "getRecentMovies - Status not success: ${moviesResponse.status}")
                     emit(Resource.Error(moviesResponse.status ?: "Unknown error"))
                 }
             } else {
-                android.util.Log.e("MovieRepository", "getRecentMovies - Response not successful: ${response.code()}")
                 emit(Resource.Error(response.message() ?: Constants.ErrorMessages.UNKNOWN_ERROR))
             }
         } catch (e: HttpException) {
-            android.util.Log.e("MovieRepository", "getRecentMovies - HTTP Exception: ${e.code()}", e)
             emit(Resource.Error(e.localizedMessage ?: Constants.ErrorMessages.SERVER_ERROR))
         } catch (e: IOException) {
-            android.util.Log.e("MovieRepository", "getRecentMovies - IO Exception: ${e.message}", e)
             emit(Resource.Error(Constants.ErrorMessages.NETWORK_ERROR))
         } catch (e: Exception) {
-            android.util.Log.e("MovieRepository", "getRecentMovies - Exception: ${e.message}", e)
             emit(Resource.Error(e.localizedMessage ?: Constants.ErrorMessages.UNKNOWN_ERROR))
         }
     }
@@ -167,26 +160,20 @@ class MovieRepositoryImpl @Inject constructor(
         
         try {
             val locale = preferencesManager.locale.first()
-            android.util.Log.d("MovieRepository", "getComingSoonMovies - Calling API with locale: $locale")
             val response = api.getComingSoonMovies(locale)
             
-            android.util.Log.d("MovieRepository", "getComingSoonMovies - Response code: ${response.code()}, successful: ${response.isSuccessful}")
             
             if (response.isSuccessful && response.body() != null) {
                 val moviesResponse = response.body()!!
-                android.util.Log.d("MovieRepository", "getComingSoonMovies - Status: ${moviesResponse.status}")
                 
                 if (moviesResponse.status?.contains("success", ignoreCase = true) == true) {
                     val movieDtos = moviesResponse.data ?: emptyList()
-                    android.util.Log.d("MovieRepository", "getComingSoonMovies - Found ${movieDtos.size} movies")
                     val movies = movieDtos.map { dto -> mapToMovie(dto, locale) }
                     emit(Resource.Success(movies))
                 } else {
-                    android.util.Log.e("MovieRepository", "getComingSoonMovies - Status not success: ${moviesResponse.status}")
                     emit(Resource.Error(moviesResponse.status ?: "Unknown error"))
                 }
             } else {
-                android.util.Log.e("MovieRepository", "getComingSoonMovies - Response not successful: ${response.code()}")
                 emit(Resource.Error(response.message() ?: Constants.ErrorMessages.UNKNOWN_ERROR))
             }
         } catch (e: HttpException) {
@@ -203,28 +190,22 @@ class MovieRepositoryImpl @Inject constructor(
         
         try {
             val locale = preferencesManager.locale.first()
-            android.util.Log.d("MovieRepository", "getMostWatchedMovies - Calling API with profileId: $profileId, locale: $locale")
             val response = api.getMostWatchedMovies(profileId, locale)
             
-            android.util.Log.d("MovieRepository", "getMostWatchedMovies - Response code: ${response.code()}, successful: ${response.isSuccessful}")
             
             if (response.isSuccessful && response.body() != null) {
                 val moviesResponse = response.body()!!
-                android.util.Log.d("MovieRepository", "getMostWatchedMovies - Status: ${moviesResponse.status}")
                 
                 // Accept response if status is null or success (some endpoints don't return status)
                 if (moviesResponse.status == null || moviesResponse.status.contains("success", ignoreCase = true)) {
                     val movieDtos = moviesResponse.data ?: emptyList()
-                    android.util.Log.d("MovieRepository", "getMostWatchedMovies - Found ${movieDtos.size} movies")
                     
                     val movies = movieDtos.map { dto -> mapToMovie(dto, locale) }
                     emit(Resource.Success(movies))
                 } else {
-                    android.util.Log.e("MovieRepository", "getMostWatchedMovies - Status not success: ${moviesResponse.status}")
                     emit(Resource.Error(moviesResponse.status))
                 }
             } else {
-                android.util.Log.e("MovieRepository", "getMostWatchedMovies - Response not successful: ${response.code()}")
                 emit(Resource.Error(response.message() ?: Constants.ErrorMessages.UNKNOWN_ERROR))
             }
         } catch (e: HttpException) {
@@ -232,7 +213,6 @@ class MovieRepositoryImpl @Inject constructor(
         } catch (e: IOException) {
             emit(Resource.Error(Constants.ErrorMessages.NETWORK_ERROR))
         } catch (e: Exception) {
-            android.util.Log.e("MovieRepository", "Most watched exception: ${e.message}", e)
             emit(Resource.Error(e.localizedMessage ?: Constants.ErrorMessages.UNKNOWN_ERROR))
         }
     }
@@ -241,7 +221,6 @@ class MovieRepositoryImpl @Inject constructor(
         emit(Resource.Loading())
         
         try {
-            android.util.Log.d("MovieRepository", "Loading continue watching for profileId: $profileId")
             val locale = preferencesManager.locale.first()
             val response = api.getContinueWatching(profileId, locale)
             
@@ -250,7 +229,6 @@ class MovieRepositoryImpl @Inject constructor(
                 
                 if (continueWatchingResponse.status?.contains("success", ignoreCase = true) == true) {
                     val continueWatchingDtos = continueWatchingResponse.data ?: emptyList()
-                    android.util.Log.d("MovieRepository", "Continue watching loaded: ${continueWatchingDtos.size}")
                     
                     val continueWatching = continueWatchingDtos.map { dto ->
                         ContinueWatching(
@@ -262,7 +240,6 @@ class MovieRepositoryImpl @Inject constructor(
                     }
                     emit(Resource.Success(continueWatching))
                 } else {
-                    android.util.Log.e("MovieRepository", "Continue watching error: ${continueWatchingResponse.status}")
                     emit(Resource.Error(continueWatchingResponse.status ?: "Unknown error"))
                 }
             } else {
@@ -282,82 +259,77 @@ class MovieRepositoryImpl @Inject constructor(
         
         try {
             val locale = preferencesManager.locale.first()
-            android.util.Log.d("MovieRepository", "getCategories - Calling API with locale: $locale")
             val response = api.getCategories(locale)
             
-            android.util.Log.d("MovieRepository", "getCategories - Response code: ${response.code()}, successful: ${response.isSuccessful}")
             
             if (response.isSuccessful && response.body() != null) {
                 val categoriesResponse = response.body()!!
-                android.util.Log.d("MovieRepository", "getCategories - Status: ${categoriesResponse.status}")
                 
                 if (categoriesResponse.status?.contains("success", ignoreCase = true) == true) {
                     val categoryDtos = categoriesResponse.data?.data ?: emptyList()
-                    android.util.Log.d("MovieRepository", "getCategories - Found ${categoryDtos.size} categories")
                     
                     val categories = categoryDtos.map { dto ->
                         Category(
                             id = dto.id,
                             name = dto.name,
                             slug = dto.slug,
-                            movies = dto.movies?.map { movieDto -> mapToMovie(movieDto, locale) } ?: emptyList()
+                            movies = dto.movies?.take(10)?.map { movieDto -> mapToMovie(movieDto, locale) } ?: emptyList()
                         )
                     }
                     emit(Resource.Success(categories))
                 } else {
-                    android.util.Log.e("MovieRepository", "getCategories - Status not success: ${categoriesResponse.status}")
                     emit(Resource.Error(categoriesResponse.status ?: "Unknown error"))
                 }
             } else {
-                android.util.Log.e("MovieRepository", "getCategories - Response not successful: ${response.code()}")
                 emit(Resource.Error(response.message() ?: Constants.ErrorMessages.UNKNOWN_ERROR))
             }
         } catch (e: HttpException) {
-            android.util.Log.e("MovieRepository", "getCategories - HTTP Exception: ${e.code()}", e)
             emit(Resource.Error(e.localizedMessage ?: Constants.ErrorMessages.SERVER_ERROR))
         } catch (e: IOException) {
-            android.util.Log.e("MovieRepository", "getCategories - IO Exception: ${e.message}", e)
             emit(Resource.Error(Constants.ErrorMessages.NETWORK_ERROR))
         } catch (e: Exception) {
-            android.util.Log.e("MovieRepository", "getCategories - Exception: ${e.message}", e)
             emit(Resource.Error(e.localizedMessage ?: Constants.ErrorMessages.UNKNOWN_ERROR))
         }
     }
     
-    override suspend fun getCategoryMovies(slug: String, page: Int): Flow<Resource<List<Movie>>> = flow {
+    override suspend fun getCategoryMovies(slug: String, page: Int): Flow<Resource<PaginatedMovies>> = flow {
         emit(Resource.Loading())
         
         try {
             val locale = preferencesManager.locale.first()
-            android.util.Log.d("MovieRepository", "getCategoryMovies - Calling API with slug: $slug, page: $page, locale: $locale")
             val response = api.getCategoryMovies(slug, locale, page)
             
-            android.util.Log.d("MovieRepository", "getCategoryMovies - Response code: ${response.code()}, successful: ${response.isSuccessful}")
             
             if (response.isSuccessful && response.body() != null) {
                 val moviesResponse = response.body()!!
-                android.util.Log.d("MovieRepository", "getCategoryMovies - Status: ${moviesResponse.status}")
                 if (moviesResponse.status?.contains("success", ignoreCase = true) == true) {
-                    val movieDtos = moviesResponse.data?.movies?.data ?: emptyList()
-                    android.util.Log.d("MovieRepository", "getCategoryMovies - Found ${movieDtos.size} movies")
+                    val paginatedData = moviesResponse.data?.movies
+                    val movieDtos = paginatedData?.data ?: emptyList()
+                    val currentPage = paginatedData?.currentPage ?: 1
+                    val lastPage = paginatedData?.lastPage ?: 1
+                    val total = paginatedData?.total ?: 0
+                    
                     val movies = movieDtos.map { dto -> mapToMovie(dto, locale) }
-                    emit(Resource.Success(movies))
+                    
+                    val paginatedMovies = PaginatedMovies(
+                        movies = movies,
+                        currentPage = currentPage,
+                        lastPage = lastPage,
+                        total = total,
+                        hasMore = currentPage < lastPage
+                    )
+                    emit(Resource.Success(paginatedMovies))
                 } else {
-                    android.util.Log.e("MovieRepository", "getCategoryMovies - Status not success: ${moviesResponse.status}")
                     emit(Resource.Error(moviesResponse.status ?: "Unknown error"))
                 }
             } else {
-                android.util.Log.e("MovieRepository", "getCategoryMovies - Response not successful: ${response.code()}")
                 emit(Resource.Error(response.message() ?: Constants.ErrorMessages.UNKNOWN_ERROR))
             }
         } catch (e: HttpException) {
-            android.util.Log.e("MovieRepository", "getCategoryMovies - HTTP Exception: ${e.code()}", e)
             emit(Resource.Error(e.localizedMessage ?: Constants.ErrorMessages.SERVER_ERROR))
         } catch (e: IOException) {
-            android.util.Log.e("MovieRepository", "getCategoryMovies - IO Exception: ${e.message}", e)
             emit(Resource.Error(Constants.ErrorMessages.NETWORK_ERROR))
         } catch (e: Exception) {
-            android.util.Log.e("MovieRepository", "getCategoryMovies - Exception: ${e.message}", e)
             emit(Resource.Error(e.localizedMessage ?: Constants.ErrorMessages.UNKNOWN_ERROR))
         }
     }
@@ -367,36 +339,27 @@ class MovieRepositoryImpl @Inject constructor(
         
         try {
             val locale = preferencesManager.locale.first()
-            android.util.Log.d("MovieRepository", "searchMovies - Searching for: $query, locale: $locale")
             val response = api.searchMovies(query, locale)
             
-            android.util.Log.d("MovieRepository", "searchMovies - Response code: ${response.code()}, successful: ${response.isSuccessful}")
             
             if (response.isSuccessful && response.body() != null) {
                 val moviesResponse = response.body()!!
-                android.util.Log.d("MovieRepository", "searchMovies - Status: ${moviesResponse.status}")
                 
                 if (moviesResponse.status?.contains("success", ignoreCase = true) == true) {
                     val movieDtos = moviesResponse.data ?: emptyList()
-                    android.util.Log.d("MovieRepository", "searchMovies - Found ${movieDtos.size} movies")
                     val movies = movieDtos.map { dto -> mapToMovie(dto, locale) }
                     emit(Resource.Success(movies))
                 } else {
-                    android.util.Log.e("MovieRepository", "searchMovies - Status not success: ${moviesResponse.status}")
                     emit(Resource.Error(moviesResponse.status ?: "Unknown error"))
                 }
             } else {
-                android.util.Log.e("MovieRepository", "searchMovies - Response not successful: ${response.code()}")
                 emit(Resource.Error(response.message() ?: Constants.ErrorMessages.UNKNOWN_ERROR))
             }
         } catch (e: HttpException) {
-            android.util.Log.e("MovieRepository", "searchMovies - HTTP Exception: ${e.code()}", e)
             emit(Resource.Error(e.localizedMessage ?: Constants.ErrorMessages.SERVER_ERROR))
         } catch (e: IOException) {
-            android.util.Log.e("MovieRepository", "searchMovies - IO Exception: ${e.message}", e)
             emit(Resource.Error(Constants.ErrorMessages.NETWORK_ERROR))
         } catch (e: Exception) {
-            android.util.Log.e("MovieRepository", "searchMovies - Exception: ${e.message}", e)
             emit(Resource.Error(e.localizedMessage ?: Constants.ErrorMessages.UNKNOWN_ERROR))
         }
     }
@@ -404,29 +367,22 @@ class MovieRepositoryImpl @Inject constructor(
     override suspend fun getMovieDetails(movieId: Int): Result<Movie> {
         return try {
             val locale = preferencesManager.locale.first()
-            android.util.Log.d("MovieRepository", "getMovieDetails - Fetching movie ID: $movieId, locale: $locale")
             val response = api.getMovieDetails(movieId, locale)
             
-            android.util.Log.d("MovieRepository", "getMovieDetails - Response code: ${response.code()}, successful: ${response.isSuccessful}")
             
             if (response.isSuccessful && response.body() != null) {
                 val movieResponse = response.body()!!
-                android.util.Log.d("MovieRepository", "getMovieDetails - Status: ${movieResponse.status}")
                 
                 if (movieResponse.status?.contains("success", ignoreCase = true) == true && movieResponse.data != null) {
                     val movie = mapToMovie(movieResponse.data, locale)
-                    android.util.Log.d("MovieRepository", "getMovieDetails - Successfully mapped movie: ${movie.title}")
                     Result.success(movie)
                 } else {
-                    android.util.Log.e("MovieRepository", "getMovieDetails - Status not success or data null")
                     Result.failure(Exception(movieResponse.status ?: "Failed to load movie"))
                 }
             } else {
-                android.util.Log.e("MovieRepository", "getMovieDetails - Response not successful: ${response.code()}")
                 Result.failure(Exception(response.message() ?: "Failed to load movie"))
             }
         } catch (e: Exception) {
-            android.util.Log.e("MovieRepository", "getMovieDetails - Exception: ${e.message}", e)
             Result.failure(e)
         }
     }
@@ -447,6 +403,218 @@ class MovieRepositoryImpl @Inject constructor(
                 }
             } else {
                 Result.failure(Exception(response.message() ?: "Failed to load movie"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun getAdBanners(): Result<List<com.moreplex.moreplexplus.domain.model.AdBanner>> {
+        return try {
+            val locale = preferencesManager.locale.first()
+            val response = api.getAdBanners(locale)
+            if (response.isSuccessful && response.body() != null) {
+                val banners = response.body()!!.data
+                    ?.filter { it.isActive != false }
+                    ?.map {
+                        com.moreplex.moreplexplus.domain.model.AdBanner(
+                            id = it.id,
+                            title = it.title,
+                            imageUrl = it.fullImageUrl ?: it.imageUrl,
+                            targetUrl = it.targetUrl,
+                            bannerType = it.bannerType,
+                            targetContentId = it.targetContentId
+                        )
+                    } ?: emptyList()
+                Result.success(banners)
+            } else {
+                Result.success(emptyList())
+            }
+        } catch (e: Exception) {
+            Result.success(emptyList())
+        }
+    }
+
+    override suspend fun getRelatedMovies(slug: String): Result<List<Movie>> {
+        return try {
+            val locale = preferencesManager.locale.first()
+            val response = api.getRelatedMovies(slug, locale)
+            if (response.isSuccessful && response.body() != null) {
+                val movies = response.body()!!.data?.map { mapToMovie(it, locale) } ?: emptyList()
+                Result.success(movies)
+            } else {
+                Result.success(emptyList())
+            }
+        } catch (e: Exception) {
+            Result.success(emptyList())
+        }
+    }
+
+    override suspend fun getLikeStatus(profileId: String, slug: String): Result<Boolean> {
+        return try {
+            val locale = preferencesManager.locale.first()
+            val response = api.getLikeStatus(profileId, slug, locale)
+            if (response.isSuccessful) {
+                Result.success(response.body()?.data?.liked ?: false)
+            } else {
+                Result.success(false)
+            }
+        } catch (e: Exception) {
+            Result.success(false)
+        }
+    }
+
+    override suspend fun toggleLike(profileId: String, slug: String): Result<Boolean> {
+        return try {
+            val locale = preferencesManager.locale.first()
+            val response = api.toggleLike(profileId, slug, locale)
+            if (response.isSuccessful) {
+                Result.success(response.body()?.data?.liked ?: false)
+            } else {
+                Result.failure(Exception(response.message() ?: "Failed to toggle like"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun getLikesCount(slug: String): Result<Int> {
+        return try {
+            val response = api.getLikesCount(slug)
+            Result.success(if (response.isSuccessful) (response.body()?.data?.likesCount ?: 0) else 0)
+        } catch (e: Exception) {
+            Result.success(0)
+        }
+    }
+
+    override suspend fun getAllMovies(page: Int): Flow<Resource<PaginatedMovies>> = flow {
+        emit(Resource.Loading())
+        try {
+            val locale = preferencesManager.locale.first()
+            val response = api.getAllMovies(locale, page)
+            if (response.isSuccessful && response.body() != null) {
+                val body = response.body()!!
+                if (body.status?.contains("success", ignoreCase = true) == true) {
+                    val moviesData = body.data
+                    val movies = moviesData?.data?.map { mapToMovie(it, locale) } ?: emptyList()
+                    val currentPage = moviesData?.currentPage ?: page
+                    val lastPage = moviesData?.lastPage ?: 1
+                    emit(Resource.Success(PaginatedMovies(
+                        movies = movies,
+                        currentPage = currentPage,
+                        lastPage = lastPage,
+                        total = moviesData?.total ?: movies.size,
+                        hasMore = currentPage < lastPage
+                    )))
+                } else {
+                    emit(Resource.Error(body.status ?: "Failed to load movies"))
+                }
+            } else {
+                emit(Resource.Error(response.message() ?: "Failed to load movies"))
+            }
+        } catch (e: IOException) {
+            emit(Resource.Error("No internet connection"))
+        } catch (e: HttpException) {
+            emit(Resource.Error("Server error: ${e.code()}"))
+        }
+    }
+
+    override suspend fun getGenreMovies(genreId: String, page: Int): Flow<Resource<PaginatedMovies>> = flow {
+        emit(Resource.Loading())
+        try {
+            val locale = preferencesManager.locale.first()
+            val response = api.getGenreMovies(genreId, locale, page)
+            if (response.isSuccessful && response.body() != null) {
+                val body = response.body()!!
+                if (body.status?.contains("success", ignoreCase = true) == true) {
+                    val moviesData = body.data?.movies
+                    val movies = moviesData?.data?.map { mapToMovie(it, locale) } ?: emptyList()
+                    val currentPage = moviesData?.currentPage ?: page
+                    val lastPage = moviesData?.lastPage ?: 1
+                    emit(Resource.Success(PaginatedMovies(
+                        movies = movies,
+                        currentPage = currentPage,
+                        lastPage = lastPage,
+                        total = moviesData?.total ?: movies.size,
+                        hasMore = currentPage < lastPage
+                    )))
+                } else {
+                    emit(Resource.Error(body.status ?: "Failed to load genre movies"))
+                }
+            } else {
+                emit(Resource.Error(response.message() ?: "Failed to load genre movies"))
+            }
+        } catch (e: IOException) {
+            emit(Resource.Error("No internet connection"))
+        } catch (e: HttpException) {
+            emit(Resource.Error("Server error: ${e.code()}"))
+        }
+    }
+
+    override suspend fun getSeasons(slug: String): Result<List<Season>> {
+        return try {
+            val locale = preferencesManager.locale.first()
+            val response = api.getSeasons(slug, locale)
+            if (response.isSuccessful && response.body() != null) {
+                val body = response.body()!!
+                if (body.status?.contains("success", ignoreCase = true) == true) {
+                    val seasons = body.data?.series?.map { dto ->
+                        Season(
+                            id = dto.id,
+                            movieId = dto.movieId,
+                            number = dto.number,
+                            title = dto.title,
+                            description = dto.description,
+                            releaseDate = dto.releaseDate,
+                            featuredImagePath = dto.featuredImagePath,
+                            censor = dto.censor
+                        )
+                    } ?: emptyList()
+                    Result.success(seasons)
+                } else {
+                    Result.failure(Exception(body.status ?: "Failed to load seasons"))
+                }
+            } else {
+                Result.failure(Exception(response.message() ?: "Failed to load seasons"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun getEpisodes(seasonId: Int): Result<List<Episode>> {
+        return try {
+            val locale = preferencesManager.locale.first()
+            val response = api.getEpisodes(seasonId, locale)
+            if (response.isSuccessful && response.body() != null) {
+                val body = response.body()!!
+                if (body.status?.contains("success", ignoreCase = true) == true) {
+                    val episodes = body.data?.episodes?.map { dto ->
+                        Episode(
+                            id = dto.id,
+                            seasonId = dto.seasonId,
+                            number = dto.number,
+                            title = dto.title,
+                            description = dto.description,
+                            releaseDate = dto.releaseDate,
+                            duration = dto.duration,
+                            videoUrl = dto.movieUrl?.hls?.firstOrNull(),
+                            featuredImagePath = dto.featuredImagePath,
+                            subtitles = dto.subtitles?.map { s ->
+                                com.moreplex.moreplexplus.domain.model.Subtitle(
+                                    language = s.language,
+                                    languageCode = s.languageCode,
+                                    subtitlePath = s.subtitlePath
+                                )
+                            }
+                        )
+                    } ?: emptyList()
+                    Result.success(episodes)
+                } else {
+                    Result.failure(Exception(body.status ?: "Failed to load episodes"))
+                }
+            } else {
+                Result.failure(Exception(response.message() ?: "Failed to load episodes"))
             }
         } catch (e: Exception) {
             Result.failure(e)

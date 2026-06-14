@@ -17,10 +17,17 @@ class WelcomeViewModel @Inject constructor(
     
     private val _selectedLanguage = MutableStateFlow("en")
     val selectedLanguage: StateFlow<String> = _selectedLanguage.asStateFlow()
-    
+
     private val _isLanguageDropdownExpanded = MutableStateFlow(false)
     val isLanguageDropdownExpanded: StateFlow<Boolean> = _isLanguageDropdownExpanded.asStateFlow()
-    
+
+    init {
+        // Reflect the currently saved language in the selector.
+        viewModelScope.launch {
+            preferencesManager.locale.collect { _selectedLanguage.value = it }
+        }
+    }
+
     fun onLanguageSelected(languageCode: String) {
         _selectedLanguage.value = languageCode
         _isLanguageDropdownExpanded.value = false

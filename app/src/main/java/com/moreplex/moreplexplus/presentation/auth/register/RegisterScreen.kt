@@ -29,33 +29,80 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.moreplex.moreplexplus.presentation.components.ThreeDotsLoader
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.moreplex.moreplexplus.domain.model.Country
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RegisterScreen(
     onRegisterSuccess: () -> Unit,
+    onNavigateToSelectPlan: () -> Unit,
     onNavigateToLogin: () -> Unit,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    viewModel: RegisterViewModel = hiltViewModel()
 ) {
     val focusManager = LocalFocusManager.current
     val scrollState = rememberScrollState()
+    val uiState by viewModel.uiState.collectAsState()
     
     var firstname by remember { mutableStateOf("") }
     var surname by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var voucherCode by remember { mutableStateOf("") }
     var country by remember { mutableStateOf("") }
+    var selectedCountryName by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
     var confirmPasswordVisible by remember { mutableStateOf(false) }
-    var isLoading by remember { mutableStateOf(false) }
     var expandedCountry by remember { mutableStateOf(false) }
+    var showErrorDialog by remember { mutableStateOf(false) }
     
-    val countries = listOf(
-        "Nigeria", "Ghana", "Kenya", "South Africa", "United States", 
-        "United Kingdom", "Canada", "Australia", "France", "Germany", "Italy"
-    )
+    val countries = Country.getAllCountries()
+    
+    // Handle registration success
+    LaunchedEffect(uiState.isSuccess) {
+        if (uiState.isSuccess) {
+            if (uiState.voucherRedeemed) {
+                // Voucher redeemed, go directly to home
+                onRegisterSuccess()
+            } else {
+                // No voucher, go to select plan
+                onNavigateToSelectPlan()
+            }
+        }
+    }
+    
+    // Show error dialog
+    LaunchedEffect(uiState.error) {
+        if (uiState.error != null) {
+            showErrorDialog = true
+        }
+    }
+    
+    // Error dialog
+    if (showErrorDialog && uiState.error != null) {
+        AlertDialog(
+            onDismissRequest = {
+                showErrorDialog = false
+                viewModel.clearError()
+            },
+            title = { Text("Registration Error", color = Color.White) },
+            text = { Text(uiState.error ?: "", color = Color.White) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showErrorDialog = false
+                        viewModel.clearError()
+                    }
+                ) {
+                    Text("OK", color = Color(0xFFE50914))
+                }
+            },
+            containerColor = Color(0xFF1F1F1F)
+        )
+    }
     
     Box(
         modifier = Modifier
@@ -115,8 +162,8 @@ fun RegisterScreen(
                         painter = painterResource(id = com.moreplex.moreplexplus.R.drawable.moreplexplus_logo),
                         contentDescription = "Moreplex+ Logo",
                         modifier = Modifier
-                            .height(60.dp)
-                            .fillMaxWidth(0.7f),
+                            .height(50.dp)
+                            .fillMaxWidth(0.45f),
                         contentScale = ContentScale.Fit
                     )
                     
@@ -254,7 +301,7 @@ fun RegisterScreen(
                         onExpandedChange = { expandedCountry = !expandedCountry }
                     ) {
                         OutlinedTextField(
-                            value = country,
+                            value = selectedCountryName,
                             onValueChange = { },
                             readOnly = true,
                             placeholder = { Text("Select Country", color = Color(0xFF9CA3AF)) },
@@ -284,9 +331,10 @@ fun RegisterScreen(
                         ) {
                             countries.forEach { countryOption ->
                                 DropdownMenuItem(
-                                    text = { Text(countryOption, color = Color.White) },
+                                    text = { Text(countryOption.name, color = Color.White) },
                                     onClick = {
-                                        country = countryOption
+                                        country = countryOption.name  // Send country name, not code
+                                        selectedCountryName = countryOption.name
                                         expandedCountry = false
                                     },
                                     colors = MenuDefaults.itemColors(
@@ -374,11 +422,22 @@ fun RegisterScreen(
                     Spacer(modifier = Modifier.height(24.dp))
                     
                     Button(
-                        onClick = { },
+                        onClick = {
+                            focusManager.clearFocus()
+                            viewModel.register(
+                                firstname = firstname,
+                                surname = surname,
+                                email = email,
+                                country = country,
+                                password = password,
+                                confirmPassword = confirmPassword,
+                                voucherCode = voucherCode.ifBlank { null }
+                            )
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp),
-                        enabled = !isLoading,
+                        enabled = !uiState.isLoading,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color(0xFFE50914),
                             contentColor = Color.White,
@@ -387,11 +446,10 @@ fun RegisterScreen(
                         ),
                         shape = RoundedCornerShape(4.dp)
                     ) {
-                        if (isLoading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(24.dp),
-                                color = Color.White,
-                                strokeWidth = 2.dp
+                        if (uiState.isLoading) {
+                            ThreeDotsLoader(
+                                dotSize = 8.dp,
+                                dotColor = Color.White
                             )
                         } else {
                             Text(

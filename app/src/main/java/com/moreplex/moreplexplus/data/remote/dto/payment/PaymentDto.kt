@@ -9,7 +9,19 @@ data class PaymentRequest(
     @SerializedName("email") val email: String,
     @SerializedName("package_id") val packageId: Int,
     @SerializedName("return_url") val returnUrl: String,
-    @SerializedName("cancel_url") val cancelUrl: String
+    @SerializedName("cancel_url") val cancelUrl: String?,
+    // Additional required fields from package
+    @SerializedName("location_id") val locationId: Int,
+    @SerializedName("name") val name: String,
+    @SerializedName("period") val period: String,
+    @SerializedName("code") val code: String,
+    @SerializedName("type") val type: String,
+    @SerializedName("duration") val duration: Int,
+    @SerializedName("price") val price: Double,
+    // PawaPay (mobile money) fields — only sent for the PawaPay flow
+    @SerializedName("phone_number") val phoneNumber: String? = null,
+    @SerializedName("provider") val provider: String? = null,
+    @SerializedName("country") val country: String? = null
 )
 
 data class PaymentResponse(

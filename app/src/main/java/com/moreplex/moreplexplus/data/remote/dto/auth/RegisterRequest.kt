@@ -25,17 +25,11 @@ data class RegisterRequest(
     val voucherCode: String? = null,
     
     @SerializedName("username")
-    val username: String = email,
+    val username: String,
     
     @SerializedName("phone")
-    val phone: String = generateRandomPhone(),
+    val phone: String,
     
     @SerializedName("locale")
     val locale: String = "en"
-) {
-    companion object {
-        private fun generateRandomPhone(): String {
-            return (1000000000L..9999999999L).random().toString()
-        }
-    }
-}
+)

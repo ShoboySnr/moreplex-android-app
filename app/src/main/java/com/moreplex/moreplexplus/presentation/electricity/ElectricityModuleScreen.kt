@@ -1,0 +1,259 @@
+package com.moreplex.moreplexplus.presentation.electricity
+
+import android.app.Activity
+import android.content.Intent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.compose.ui.text.style.TextOverflow
+import com.moreplex.moreplexplus.core.i18n.tr
+import com.moreplex.moreplexplus.presentation.payment.OPayPaymentActivity
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ElectricityModuleScreen(
+    onBackToDashboard: () -> Unit = {},
+    viewModel: ElectricityViewModel = hiltViewModel()
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val uiState by viewModel.uiState.collectAsState()
+
+    var selectedDiscoId by remember { mutableStateOf(0) }
+    var meterNo by remember { mutableStateOf("") }
+    var amount by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var token by remember { mutableStateOf<String?>(null) }
+
+    val selectedDisco = uiState.discos.firstOrNull { it.serviceId == selectedDiscoId }
+
+    val title = tr("electricity").let { if (it == "electricity") "Electricity" else it }
+
+    // Auto-verify the meter once a plausible number has been entered.
+    LaunchedEffect(selectedDiscoId, meterNo) {
+        viewModel.clearVerification()
+        if (selectedDisco != null && meterNo.length >= 11) {
+            delay(400)
+            viewModel.verifyMeter(selectedDisco.serviceId, selectedDisco.disco, meterNo)
+        }
+    }
+
+    val oPayLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        viewModel.clearOPayLaunchParams()
+        if (result.resultCode == Activity.RESULT_OK) {
+            val rid = uiState.requestId
+            scope.launch {
+                token = rid?.let { viewModel.fetchToken(it) }
+                android.widget.Toast.makeText(context, "Electricity purchase successful", android.widget.Toast.LENGTH_LONG).show()
+                meterNo = ""; amount = ""
+            }
+        }
+    }
+
+    LaunchedEffect(uiState.oPayLaunchParams) {
+        val params = uiState.oPayLaunchParams ?: return@LaunchedEffect
+        val intent = Intent(context, OPayPaymentActivity::class.java).apply {
+            putExtra(OPayPaymentActivity.EXTRA_REFERENCE,    params.reference)
+            putExtra(OPayPaymentActivity.EXTRA_AMOUNT_KOBO,  params.amountKobo)
+            putExtra(OPayPaymentActivity.EXTRA_PRODUCT_NAME, params.productName)
+            putExtra(OPayPaymentActivity.EXTRA_USER_ID,      params.userId)
+            putExtra(OPayPaymentActivity.EXTRA_USER_NAME,    params.userName)
+            putExtra(OPayPaymentActivity.EXTRA_USER_PHONE,   params.userPhone)
+            putExtra(OPayPaymentActivity.EXTRA_USER_EMAIL,   params.userEmail)
+        }
+        oPayLauncher.launch(intent)
+    }
+
+    LaunchedEffect(uiState.purchaseError) {
+        uiState.purchaseError?.let {
+            android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show()
+            viewModel.clearPurchaseError()
+        }
+    }
+
+    Scaffold(
+        // Hosted in MainScreen's Scaffold, which consumes the status-bar inset for non-tab
+        // screens — so windowInsets-based padding here resolves to 0. Read the RAW status-bar
+        // height (asPaddingValues bypasses inset consumption) and pad it ourselves, else the
+        // bar draws under the status bar and the title/back arrow get cut off.
+        modifier = Modifier.padding(WindowInsets.statusBars.asPaddingValues()),
+        topBar = {
+            TopAppBar(
+                title = { Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold) },
+                navigationIcon = {
+                    IconButton(onClick = onBackToDashboard) {
+                        Icon(Icons.Default.ArrowBack, tr("back"), tint = Color.White)
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Black, titleContentColor = Color.White),
+                windowInsets = WindowInsets(0, 0, 0, 0)
+            )
+        },
+        containerColor = Color(0xFF0A0A0A),
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
+    ) { paddingValues ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .verticalScroll(rememberScrollState())
+                .padding(start = 20.dp, end = 20.dp, bottom = 24.dp)
+        ) {
+            // Disco dropdown
+            SectionLabel("Provider")
+            var discoExpanded by remember { mutableStateOf(false) }
+            ExposedDropdownMenuBox(expanded = discoExpanded, onExpandedChange = { discoExpanded = it }) {
+                OutlinedTextField(
+                    value = selectedDisco?.label ?: "Select provider",
+                    onValueChange = {},
+                    readOnly = true,
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = discoExpanded) },
+                    modifier = Modifier.fillMaxWidth().menuAnchor(),
+                    colors = billFieldColors(),
+                    shape = RoundedCornerShape(10.dp)
+                )
+                ExposedDropdownMenu(expanded = discoExpanded, onDismissRequest = { discoExpanded = false }, modifier = Modifier.background(Color(0xFF1A1A1A))) {
+                    uiState.discos.forEach { disco ->
+                        DropdownMenuItem(
+                            text = { Text(disco.label, color = Color.White) },
+                            onClick = { selectedDiscoId = disco.serviceId; discoExpanded = false }
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            // Meter number
+            SectionLabel("Meter Number")
+            OutlinedTextField(
+                value = meterNo,
+                onValueChange = { meterNo = it.filter { c -> c.isDigit() }.take(13) },
+                placeholder = { Text("Enter meter number", color = Color.Gray, fontSize = 14.sp) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                trailingIcon = {
+                    if (uiState.isVerifying) CircularProgressIndicator(color = Color(0xFFE50914), modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    else if (uiState.meterName != null) Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF10B981))
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = billFieldColors(),
+                shape = RoundedCornerShape(10.dp)
+            )
+            uiState.meterName?.let {
+                Text(it, fontSize = 13.sp, color = Color(0xFF10B981), modifier = Modifier.padding(top = 6.dp))
+            }
+            uiState.verifyError?.let {
+                Text(it, fontSize = 13.sp, color = Color(0xFFDC2626), modifier = Modifier.padding(top = 6.dp))
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            // Amount
+            SectionLabel("Amount")
+            OutlinedTextField(
+                value = amount,
+                onValueChange = { amount = it.filter { c -> c.isDigit() } },
+                placeholder = { Text("Enter amount", color = Color.Gray, fontSize = 14.sp) },
+                prefix = { Text("₦", color = Color.White, fontSize = 14.sp) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                colors = billFieldColors(),
+                shape = RoundedCornerShape(10.dp)
+            )
+
+            Spacer(Modifier.height(16.dp))
+
+            // Phone
+            SectionLabel(tr("phone_number"))
+            OutlinedTextField(
+                value = phone,
+                onValueChange = { phone = it.filter { c -> c.isDigit() }.take(11) },
+                placeholder = { Text("08012345678", color = Color.Gray, fontSize = 14.sp) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                colors = billFieldColors(),
+                shape = RoundedCornerShape(10.dp)
+            )
+
+            Spacer(Modifier.height(24.dp))
+
+            val amt = amount.toIntOrNull() ?: 0
+            val ready = selectedDisco != null && uiState.meterName != null && amt >= 100 && phone.length == 11
+            Button(
+                onClick = {
+                    val d = selectedDisco ?: return@Button
+                    viewModel.purchase(d.serviceId, d.disco, meterNo, amt, phone)
+                },
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE50914), disabledContainerColor = Color(0xFF333333)),
+                shape = RoundedCornerShape(10.dp),
+                enabled = !uiState.isPurchasing && ready
+            ) {
+                if (uiState.isPurchasing) CircularProgressIndicator(color = Color.White, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                else Text("Pay Now", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+
+    // Token dialog after successful purchase.
+    if (token != null) {
+        AlertDialog(
+            onDismissRequest = { token = null },
+            confirmButton = { TextButton(onClick = { token = null }) { Text("Done", color = Color(0xFFE50914)) } },
+            title = { Text("Purchase Successful", color = Color.White) },
+            text = {
+                Column {
+                    Text("Your meter token:", color = Color.Gray, fontSize = 13.sp)
+                    Spacer(Modifier.height(6.dp))
+                    Text(token ?: "", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            },
+            containerColor = Color(0xFF1A1A1A)
+        )
+    }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(text, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color(0xFF9CA3AF),
+        modifier = Modifier.padding(bottom = 8.dp))
+}
+
+@Composable
+@OptIn(ExperimentalMaterial3Api::class)
+private fun billFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedBorderColor = Color(0xFFE50914),
+    unfocusedBorderColor = Color(0xFF333333),
+    focusedContainerColor = Color(0xFF1A1A1A),
+    unfocusedContainerColor = Color(0xFF1A1A1A),
+    focusedTextColor = Color.White,
+    unfocusedTextColor = Color.White,
+    cursorColor = Color(0xFFE50914)
+)
