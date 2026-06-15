@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.dashboard
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -18,6 +19,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import com.moreplex.moreplexplus.R
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -26,12 +29,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 
-enum class ModuleType { MOVIES, OFFLINE_MOVIES, LIVE_TV, AIRTIME, DATA, ELECTRICITY }
+enum class ModuleType { MOVIES, OFFLINE_MOVIES, LIVE_TV, LEARN, AIRTIME, DATA, ELECTRICITY }
 
 data class ServiceModule(
     val id: String,
     val nameKey: String,
-    val icon: ImageVector,
+    val icon: ImageVector? = null,
+    val iconDrawable: Int? = null,
     val moduleType: ModuleType
 )
 
@@ -41,6 +45,7 @@ fun DashboardScreen(
     onMovieClick: (String) -> Unit = {},
     onContinueWatchingClick: (String, Int) -> Unit = { _, _ -> },
     onNavigateToNotifications: () -> Unit = {},
+    onTransactionHistoryClick: () -> Unit = {},
     viewModel: DashboardViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -48,13 +53,14 @@ fun DashboardScreen(
     // VTU modules (airtime/data/electricity/TV) are only shown to Nigeria users.
     val modules = remember(state.isNigeria) {
         buildList {
-            add(ServiceModule("movies", "movies", Icons.Default.Movie, ModuleType.MOVIES))
-            add(ServiceModule("offline_movies", "offline_movies", Icons.Default.FolderOpen, ModuleType.OFFLINE_MOVIES))
-            add(ServiceModule("live_tv", "live_tv", Icons.Default.LiveTv, ModuleType.LIVE_TV))
+            add(ServiceModule("movies", "movies", icon = Icons.Default.Movie, moduleType = ModuleType.MOVIES))
+            add(ServiceModule("offline_movies", "offline_movies", icon = Icons.Default.FolderOpen, moduleType = ModuleType.OFFLINE_MOVIES))
+            add(ServiceModule("live_tv", "live_tv", icon = Icons.Default.LiveTv, moduleType = ModuleType.LIVE_TV))
+            add(ServiceModule("learn", "learn", iconDrawable = R.drawable.icon_learn, moduleType = ModuleType.LEARN))
             if (state.isNigeria) {
-                add(ServiceModule("airtime", "airtime", Icons.Default.Phone, ModuleType.AIRTIME))
-                add(ServiceModule("data", "data", Icons.Default.SignalCellularAlt, ModuleType.DATA))
-                add(ServiceModule("electricity", "electricity", Icons.Default.Bolt, ModuleType.ELECTRICITY))
+                add(ServiceModule("airtime", "airtime", icon = Icons.Default.Phone, moduleType = ModuleType.AIRTIME))
+                add(ServiceModule("data", "data", icon = Icons.Default.SignalCellularAlt, moduleType = ModuleType.DATA))
+                add(ServiceModule("electricity", "electricity", icon = Icons.Default.Bolt, moduleType = ModuleType.ELECTRICITY))
             }
         }
     }
@@ -65,7 +71,10 @@ fun DashboardScreen(
             .background(Color.Black)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            DashboardHeader(userName = state.userName)
+            DashboardHeader(
+                userName = state.userName,
+                onTransactionHistoryClick = onTransactionHistoryClick
+            )
 
             Column(
                 modifier = Modifier
@@ -149,22 +158,47 @@ fun DashboardScreen(
 }
 
 @Composable
-fun DashboardHeader(userName: String) {
+fun DashboardHeader(
+    userName: String,
+    onTransactionHistoryClick: () -> Unit = {}
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(text = "${tr("welcome_back")}, ", fontSize = 14.sp, color = Color.Gray)
-        Text(
-            text = userName.ifBlank { tr("user") },
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color.White,
-            maxLines = 1,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(text = "${tr("welcome_back")}, ", fontSize = 14.sp, color = Color.Gray)
+            Text(
+                text = userName.ifBlank { tr("user") },
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+            )
+        }
+        
+        Row(
+            modifier = Modifier.clickable(onClick = onTransactionHistoryClick),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Receipt,
+                contentDescription = tr("transaction_history"),
+                tint = Color(0xFFE50914),
+                modifier = Modifier.size(14.dp)
+            )
+            Text(
+                text = tr("transaction_history"),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = Color(0xFFE50914)
+            )
+        }
     }
 }
 
@@ -188,12 +222,23 @@ fun ServiceModuleCard(
                 .background(Color.White.copy(alpha = 0.10f)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = module.icon,
-                contentDescription = tr(module.nameKey),
-                tint = Color.White,
-                modifier = Modifier.size(20.dp)
-            )
+            when {
+                module.iconDrawable != null -> {
+                    Image(
+                        painter = painterResource(id = module.iconDrawable),
+                        contentDescription = tr(module.nameKey),
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+                module.icon != null -> {
+                    Icon(
+                        imageVector = module.icon,
+                        contentDescription = tr(module.nameKey),
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
         }
 
         Spacer(modifier = Modifier.height(6.dp))

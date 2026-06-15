@@ -84,6 +84,8 @@
   "no_movies_available": "No movies available for this Genre",
   "recent_movies": "Recent Movies",
   "coming_soon": "Dina Ñëw Ci Kanam",
+  "learn": "Learn",
+  "learn_coming_soon_description": "We're working on something amazing on this page! Coming soon.",
   "most_watched_movies": "Filim Yi Ñu Gëna Xool",
   "featured_content": "Featured Content",
   "featured_movies": "Featured Movies",
@@ -186,7 +188,7 @@
   "watch_everywhere_description": "Stream unlimited movies and TV shows on your phone, tablet, laptop, and TV without paying more.",
   "download_your_shows_to_watch_offline": "Download your shows to watch offline.",
   "download_your_shows_to_watch_offline_description": "Save your favorites easily and always have something to watch.",
-  "welcome_back": "Hi",
+  "welcome_back": "Welcome Back",
   "copyright": "Copyright",
   "Go_Home": "Go Home",
   "moreplex_brandstory_title": "Jëmmi Moreplex",
@@ -371,5 +373,12 @@
   "profiles_who_title": "Kan mooy jëfandikoo Moreplex?",
   "profiles_who_subtitle": "Tànnal sa profil ngir defar sa njariñ.",
   "offline_movies": "Filmi offline",
-  "services": "Serwis"
+  "services": "Serwis",
+  "choose_payment_method": "Tànn nu ngay faye",
+  "pay_with_card": "Kart / Bànk",
+  "card_bank_transfer": "Fay ak kart walla transfert bànk",
+  "pay_with_mobile_money": "Fay ak xaalis u telefon",
+  "pay_with_crypto": "Crypto",
+  "pay_with_crypto_subtitle": "Fay ak Bitcoin, USDT ak yeneen",
+  "login": "Dugg"
 }

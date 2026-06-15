@@ -11,5 +11,14 @@ import com.google.gson.annotations.SerializedName
 data class VtpassVerifyResponse(
     @SerializedName("success") val success: Boolean? = null,
     @SerializedName("message") val message: String? = null,
-    @SerializedName("payment_status") val paymentStatus: String? = null
+    @SerializedName("payment_status") val paymentStatus: String? = null,
+    @SerializedName("data") val data: VerifyData? = null
+)
+
+data class VerifyData(
+    @SerializedName("request_id") val requestId: String? = null,
+    @SerializedName("status") val status: String? = null,
+    @SerializedName("amount") val amount: Int? = null,
+    @SerializedName("phone_number") val phoneNumber: String? = null,
+    @SerializedName("network") val network: String? = null
 )

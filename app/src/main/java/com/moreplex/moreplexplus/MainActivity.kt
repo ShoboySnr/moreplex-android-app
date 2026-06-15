@@ -53,6 +53,9 @@ class MainActivity : ComponentActivity() {
         }
         
         setContent {
+            val deepLinkData = remember { handleDeepLink(intent) }
+            
+
             MoreplexPlusTheme {
                 val systemUiController = rememberSystemUiController()
                 systemUiController.setSystemBarsColor(
@@ -77,10 +80,13 @@ class MainActivity : ComponentActivity() {
                 val profileId by preferencesManager.profileId.collectAsState(initial = null)
                 val subscriptionCheckState by mainViewModel.subscriptionCheckState.collectAsState()
                 
-                // Check subscription status when user is logged in
+                // Check subscription status when user is logged in and start periodic checks
                 LaunchedEffect(isLoggedIn) {
                     if (isLoggedIn == true) {
                         mainViewModel.checkSubscriptionStatus()
+                        mainViewModel.startPeriodicSubscriptionCheck()
+                    } else {
+                        mainViewModel.stopPeriodicSubscriptionCheck()
                     }
                 }
                 
@@ -96,7 +102,6 @@ class MainActivity : ComponentActivity() {
                 if (isLoggedIn != null && authResolved) {
                     val startDestination = when {
                         isLoggedIn != true -> Screen.Welcome.route
-                        subscriptionCheckState.hasActiveSubscription == false -> Screen.SelectPlan.route
                         profileId != null && profileId?.isNotEmpty() == true -> Screen.Home.route
                         else -> Screen.BrowseProfiles.route
                     }
@@ -109,6 +114,16 @@ class MainActivity : ComponentActivity() {
                         // never on transient subscription/profile changes.
                         androidx.compose.runtime.key(isLoggedIn) {
                             val navController = rememberNavController()
+                            
+                            // Handle deep link navigation
+                            LaunchedEffect(deepLinkData) {
+                                deepLinkData?.let { data ->
+                                    navController.navigate(
+                                        Screen.EmailVerified.createRoute(data.userId, data.key)
+                                    )
+                                }
+                            }
+                            
                             NavGraph(
                                 navController = navController,
                                 startDestination = startDestination
@@ -136,4 +151,30 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+    
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        intent?.let {
+            setIntent(it)
+            handleDeepLink(it)
+        }
+    }
+    
+    private fun handleDeepLink(intent: Intent?): DeepLinkData? {
+        val data = intent?.data
+        if (data != null && data.scheme == "https" && data.host == "moreplex.com") {
+            val path = data.pathSegments
+            if (path.size >= 3 && path[0] == "verify-email") {
+                val userId = path[1]
+                val key = path[2]
+                return DeepLinkData(userId, key)
+            }
+        }
+        return null
+    }
+    
+    private data class DeepLinkData(
+        val userId: String,
+        val key: String
+    )
 }

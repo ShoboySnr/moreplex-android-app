@@ -84,6 +84,8 @@
   "no_movies_available": "لا توجد أفلام متاحة لهذا النوع",
   "recent_movies": "الأفلام الحديثة",
   "coming_soon": "قريباً",
+  "learn": "Learn",
+  "learn_coming_soon_description": "We're working on something amazing on this page! Coming soon.",
   "most_watched_movies": "الأفلام الأكثر مشاهدة",
   "featured_content": "المحتوى المميز",
   "featured_movies": "الأفلام المميزة",
@@ -352,5 +354,12 @@
   "profiles_who_title": "من يستخدم Moreplex؟",
   "profiles_who_subtitle": "اختر ملفك الشخصي لتخصيص تجربتك.",
   "offline_movies": "أفلام بدون اتصال",
-  "services": "الخدمات"
+  "services": "الخدمات",
+  "choose_payment_method": "اختر طريقة الدفع",
+  "pay_with_card": "بطاقة / بنك",
+  "card_bank_transfer": "ادفع بالبطاقة أو التحويل البنكي",
+  "pay_with_mobile_money": "ادفع عبر المحفظة الإلكترونية",
+  "pay_with_crypto": "عملات رقمية",
+  "pay_with_crypto_subtitle": "ادفع بعملة بيتكوين وUSDT والمزيد",
+  "login": "تسجيل الدخول"
 }

@@ -183,17 +183,31 @@ class AuthRepositoryImpl @Inject constructor(
                     emit(Resource.Error(authResponse.status))
                 }
             } else {
-                emit(Resource.Error(response.message() ?: Constants.ErrorMessages.UNKNOWN_ERROR))
+                emit(Resource.Error(parseErrorMessage(response.errorBody()?.string(), response.message())))
             }
         } catch (e: HttpException) {
-            emit(Resource.Error(e.localizedMessage ?: Constants.ErrorMessages.SERVER_ERROR))
+            emit(Resource.Error(parseErrorMessage(e.response()?.errorBody()?.string(), e.localizedMessage ?: Constants.ErrorMessages.SERVER_ERROR)))
         } catch (e: IOException) {
             emit(Resource.Error(Constants.ErrorMessages.NETWORK_ERROR))
         } catch (e: Exception) {
             emit(Resource.Error(e.localizedMessage ?: Constants.ErrorMessages.UNKNOWN_ERROR))
         }
     }
-    
+
+    /** Extract the API's error message from a JSON error body, falling back to [fallback]. */
+    private fun parseErrorMessage(errorBody: String?, fallback: String?): String {
+        return try {
+            if (!errorBody.isNullOrBlank()) {
+                Gson().fromJson(errorBody, ErrorResponse::class.java).message
+                    ?.takeIf { it.isNotBlank() } ?: (fallback ?: Constants.ErrorMessages.UNKNOWN_ERROR)
+            } else {
+                fallback ?: Constants.ErrorMessages.UNKNOWN_ERROR
+            }
+        } catch (e: Exception) {
+            fallback ?: Constants.ErrorMessages.UNKNOWN_ERROR
+        }
+    }
+
     override suspend fun logout(): Flow<Resource<Unit>> = flow {
         emit(Resource.Loading())
         
@@ -327,6 +341,57 @@ class AuthRepositoryImpl @Inject constructor(
         }
     }
     
+    override suspend fun checkEmailVerification(id: Int, key: String): Flow<Resource<User>> = flow {
+        emit(Resource.Loading())
+        
+        try {
+            val locale = preferencesManager.locale.first()
+            val response = api.checkEmailVerification(
+                id = id,
+                key = key,
+                locale = locale
+            )
+            
+            if (response.isSuccessful && response.body() != null) {
+                val authResponse = response.body()!!
+                
+                if (authResponse.status.contains("success", ignoreCase = true)) {
+                    val user = User(
+                        id = authResponse.message.user.id,
+                        name = authResponse.message.user.name,
+                        email = authResponse.message.user.email,
+                        country = authResponse.message.user.country,
+                        emailVerifiedAt = authResponse.message.user.emailVerifiedAt,
+                        subscription = authResponse.message.user.subscription?.let {
+                            Subscription(
+                                id = it.id,
+                                packageName = it.packageName ?: "Unknown Package",
+                                period = it.period ?: "Monthly",
+                                amount = it.amount ?: "0.00",
+                                status = it.status,
+                                startDate = it.startDate,
+                                endDate = it.endDate,
+                                paymentProvider = it.paymentProvider,
+                                createdAt = it.createdAt ?: ""
+                            )
+                        }
+                    )
+                    emit(Resource.Success(user))
+                } else {
+                    emit(Resource.Error(authResponse.status))
+                }
+            } else {
+                emit(Resource.Error(response.message() ?: Constants.ErrorMessages.UNKNOWN_ERROR))
+            }
+        } catch (e: HttpException) {
+            emit(Resource.Error(e.localizedMessage ?: Constants.ErrorMessages.SERVER_ERROR))
+        } catch (e: IOException) {
+            emit(Resource.Error(Constants.ErrorMessages.NETWORK_ERROR))
+        } catch (e: Exception) {
+            emit(Resource.Error(e.localizedMessage ?: Constants.ErrorMessages.UNKNOWN_ERROR))
+        }
+    }
+    
     override suspend fun getCurrentUser(): Flow<Resource<User>> = flow {
         emit(Resource.Loading())
         
@@ -368,7 +433,11 @@ class AuthRepositoryImpl @Inject constructor(
                     
                     // Get first subscription for backward compatibility
                     val subscription = allSubscriptions?.firstOrNull()
-                    
+
+                    // Persist subscription state (any subscription with status==1) to gate the
+                    // content modules (Movies / Live TV / Offline Movies / Learn).
+                    preferencesManager.saveUserSubscribed(allSubscriptions?.any { it.status == 1 } ?: false)
+
                     val user = User(
                         id = userDto.id,
                         name = userDto.name,

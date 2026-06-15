@@ -13,8 +13,9 @@ class GetLiveChannelsUseCase @Inject constructor(
     suspend operator fun invoke(
         category: String? = null,
         page: Int = 1,
-        slug: String? = null
+        slug: String? = null,
+        countryCode: String? = null
     ): Flow<Resource<Pair<List<LiveChannel>, ChannelPagination?>>> {
-        return repository.getLiveChannels(category, page, slug)
+        return repository.getLiveChannels(category, page, slug, countryCode)
     }
 }

@@ -84,6 +84,8 @@
   "no_movies_available": "No movies available for this Genre",
   "recent_movies": "Recent Movies",
   "coming_soon": "Ɛreba Ntɛm",
+  "learn": "Learn",
+  "learn_coming_soon_description": "We're working on something amazing on this page! Coming soon.",
   "most_watched_movies": "Sini A Wɔhwɛ Pii",
   "featured_content": "Featured Content",
   "featured_movies": "Featured Movies",
@@ -186,7 +188,7 @@
   "watch_everywhere_description": "Stream unlimited movies and TV shows on your phone, tablet, laptop, and TV without paying more.",
   "download_your_shows_to_watch_offline": "Download your shows to watch offline.",
   "download_your_shows_to_watch_offline_description": "Save your favorites easily and always have something to watch.",
-  "welcome_back": "Hi",
+  "welcome_back": "Welcome Back",
   "copyright": "Copyright",
   "Go_Home": "Go Home",
   "moreplex_brandstory_title": "Moreplex Ahyɛnsodeɛ Abakɔsɛm",
@@ -371,5 +373,12 @@
   "profiles_who_title": "Hena na ɔde Moreplex di dwuma?",
   "profiles_who_subtitle": "Paw wo profaerɛ na fa siesie wʼosuahuiɛ.",
   "offline_movies": "Offline Sini",
-  "services": "Dwumadie"
+  "services": "Dwumadie",
+  "choose_payment_method": "Paw sika tua kwan",
+  "pay_with_card": "Kaad / Sikakorabea",
+  "card_bank_transfer": "Fa kaad anaa sikakorabea fa tua",
+  "pay_with_mobile_money": "Fa mobile money tua",
+  "pay_with_crypto": "Crypto",
+  "pay_with_crypto_subtitle": "Fa Bitcoin, USDT ne nkaeɛ tua",
+  "login": "Hyɛn mu"
 }

@@ -21,7 +21,6 @@ import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import com.moreplex.moreplexplus.presentation.auth.forgotpassword.ForgotPasswordScreen
 import com.moreplex.moreplexplus.presentation.auth.login.LoginScreen
-import com.moreplex.moreplexplus.presentation.auth.register.RegisterScreen
 import com.moreplex.moreplexplus.presentation.category.CategoryDetailScreen
 import com.moreplex.moreplexplus.presentation.main.MainScreen
 import com.moreplex.moreplexplus.presentation.profiles.BrowseProfilesScreen
@@ -56,20 +55,8 @@ fun NavGraph(
             com.moreplex.moreplexplus.presentation.auth.login.LoginScreenNew(
                 viewModel = viewModel,
                 onLoginSuccess = {
-                    // Check subscription status like moreplex-frontend
-                    val user = state.value.user
-                    val hasActiveSubscription = user?.subscription?.isActive == true
-                    
-                    if (hasActiveSubscription) {
-                        // Has active subscription, go to profiles
-                        navController.navigate(Screen.BrowseProfiles.route) {
-                            popUpTo(Screen.Welcome.route) { inclusive = true }
-                        }
-                    } else {
-                        // No active subscription, redirect to select plan
-                        navController.navigate(Screen.SelectPlan.route) {
-                            popUpTo(Screen.Welcome.route) { inclusive = true }
-                        }
+                    navController.navigate(Screen.BrowseProfiles.route) {
+                        popUpTo(Screen.Welcome.route) { inclusive = true }
                     }
                 },
                 onNavigateToRegister = {
@@ -97,8 +84,10 @@ fun NavGraph(
                     }
                 },
                 onNavigateToSelectPlan = {
-                    navController.navigate(Screen.SelectPlan.route) {
-                        popUpTo(Screen.Welcome.route) { inclusive = true }
+                    // No forced subscription after signup — proceed to email verification like the
+                    // voucher path. Subscription is only required for the content modules.
+                    navController.navigate(Screen.VerifyEmail.createRoute()) {
+                        popUpTo(Screen.Register.route) { inclusive = false }
                     }
                 },
                 onNavigateToLogin = {
@@ -127,15 +116,34 @@ fun NavGraph(
             )
             com.moreplex.moreplexplus.presentation.auth.verifyemail.VerifyEmailScreen(
                 prefillEmail = emailArg,
-                onVerified = { hasSubscription ->
-                    if (hasSubscription) {
-                        navController.navigate(Screen.BrowseProfiles.route) {
-                            popUpTo(Screen.Welcome.route) { inclusive = true }
-                        }
-                    } else {
-                        navController.navigate(Screen.SelectPlan.route) {
-                            popUpTo(Screen.Welcome.route) { inclusive = true }
-                        }
+                onVerified = { _ ->
+                    navController.navigate(Screen.BrowseProfiles.route) {
+                        popUpTo(Screen.Welcome.route) { inclusive = true }
+                    }
+                },
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(
+            route = Screen.EmailVerified.route,
+            arguments = listOf(
+                navArgument("userId") {
+                    type = NavType.IntType
+                },
+                navArgument("key") {
+                    type = NavType.StringType
+                }
+            )
+        ) { backStackEntry ->
+            val userId = backStackEntry.arguments?.getInt("userId") ?: 0
+            val key = backStackEntry.arguments?.getString("key") ?: ""
+            com.moreplex.moreplexplus.presentation.auth.emailverified.EmailVerifiedScreen(
+                userId = userId,
+                verificationKey = key,
+                onVerified = { _ ->
+                    navController.navigate(Screen.BrowseProfiles.route) {
+                        popUpTo(Screen.Welcome.route) { inclusive = true }
                     }
                 },
                 onNavigateBack = { navController.popBackStack() }
@@ -306,10 +314,13 @@ fun NavGraph(
                 },
                 onNavigateToLiveTVPlayer = { slug ->
                     navController.navigate(Screen.LiveTVPlayer.createRoute(slug))
+                },
+                onNavigateToSelectPlan = {
+                    navController.navigate(Screen.SelectPlan.route)
                 }
             )
         }
-        
+
         // Movie Detail
         composable(
             route = Screen.MovieDetail.route,

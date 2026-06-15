@@ -96,7 +96,10 @@ data class BillPurchaseResponse(
 data class BillVerifyData(
     @SerializedName("request_id") val requestId: String? = null,
     @SerializedName("status") val status: String? = null,
-    @SerializedName("token") val token: String? = null
+    @SerializedName("token") val token: String? = null,
+    @SerializedName("amount") val amount: Int? = null,
+    @SerializedName("phone_number") val phoneNumber: String? = null,
+    @SerializedName("network") val network: String? = null
 )
 
 data class BillVerifyResponse(

@@ -24,32 +24,39 @@ class LiveTVRepositoryImpl @Inject constructor(
     override suspend fun getLiveChannels(
         category: String?,
         page: Int,
-        slug: String?
+        slug: String?,
+        countryCode: String?
     ): Flow<Resource<Pair<List<LiveChannel>, ChannelPagination?>>> = flow {
         emit(Resource.Loading())
-        
+
         try {
             val languageCode = preferencesManager.locale.first()
-            
+
             val response = api.getLiveChannels(
                 languageCode = languageCode,
                 category = category,
                 page = page,
-                slug = slug
+                slug = slug,
+                countryCode = countryCode
             )
             
             
             if (response.isSuccessful && response.body() != null) {
                 val channelsResponse = response.body()!!
                 
+                android.util.Log.d("LiveTVRepo", "Response status: ${channelsResponse.status}")
+                android.util.Log.d("LiveTVRepo", "Response data: ${channelsResponse.data}")
+                android.util.Log.d("LiveTVRepo", "Channels count: ${channelsResponse.data?.channels?.size ?: 0}")
+                
                 val isSuccess = when (val status = channelsResponse.status) {
                     is Boolean -> status
-                    is String -> status.contains("success", ignoreCase = true)
+                    is String -> status.contains("success", ignoreCase = true) || status == "true"
                     else -> false
                 }
                 
                 if (isSuccess) {
                     val channelDtos = channelsResponse.data?.channels ?: emptyList()
+                    android.util.Log.d("LiveTVRepo", "Mapping ${channelDtos.size} channels")
                     val channels = channelDtos.map { mapToLiveChannel(it) }
                     
                     val pagination = channelsResponse.data?.let {
@@ -61,11 +68,14 @@ class LiveTVRepositoryImpl @Inject constructor(
                         )
                     }
                     
+                    android.util.Log.d("LiveTVRepo", "Success: ${channels.size} channels loaded")
                     emit(Resource.Success(Pair(channels, pagination)))
                 } else {
+                    android.util.Log.e("LiveTVRepo", "Status check failed: ${channelsResponse.status}")
                     emit(Resource.Error(channelsResponse.status?.toString() ?: "Unknown error"))
                 }
             } else {
+                android.util.Log.e("LiveTVRepo", "Response failed: ${response.code()} - ${response.message()}")
                 emit(Resource.Error(response.message() ?: Constants.ErrorMessages.UNKNOWN_ERROR))
             }
         } catch (e: HttpException) {

@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.google.gson.Gson
 import com.moreplex.moreplexplus.core.util.MobileMoneyProvider
 import com.moreplex.moreplexplus.core.util.PawaPay
+import com.moreplex.moreplexplus.core.util.PaymentMethod
+import com.moreplex.moreplexplus.core.util.PaymentMethods
 import com.moreplex.moreplexplus.core.util.Resource
 import com.moreplex.moreplexplus.data.local.preferences.PreferencesManager
 import com.moreplex.moreplexplus.data.remote.api.MoreplexApiService
@@ -49,7 +51,11 @@ data class SelectPlanUiState(
     val pawaPayCountry: String = "",
     val selectedPawaPlan: Package? = null,
     val pawaPayStatus: PawaPayStatus = PawaPayStatus.IDLE,
-    val pawaPayMessage: String? = null
+    val pawaPayMessage: String? = null,
+    val showMethodPicker: Boolean = false,
+    val methods: List<PaymentMethod> = emptyList(),
+    val selectedPackage: Package? = null,
+    val userCountry: String = ""
 )
 
 @HiltViewModel
@@ -157,97 +163,103 @@ class SelectPlanViewModel @Inject constructor(
         }
     }
     
-    fun initiatePayment(package_: Package, onPaymentUrlReady: (String) -> Unit) {
+    private var selectedPackage: Package? = null
+    private var userEmail = ""
+    private var userCountry = ""
+    private var userId = ""
+
+    /** Step 1: pick a plan → load the user and show the payment-method picker. */
+    fun choosePlan(package_: Package) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isProcessingPayment = true)
+            selectedPackage = package_
+
+            try {
+                authRepository.getCurrentUser().collect { result ->
+                    if (result is Resource.Success<*>) {
+                        val user = result.data as? com.moreplex.moreplexplus.domain.model.User
+                        userEmail = user?.email ?: ""
+                        userCountry = user?.country ?: ""
+                        userId = user?.id?.toString() ?: ""
+                    }
+                }
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isProcessingPayment = false,
+                    error = "Unable to retrieve user information. Please try again."
+                )
+                return@launch
+            }
+
+            if (userEmail.isEmpty()) {
+                _uiState.value = _uiState.value.copy(
+                    isProcessingPayment = false,
+                    error = "User email is empty. Please log in again."
+                )
+                return@launch
+            }
+
+            _uiState.value = _uiState.value.copy(
+                isProcessingPayment = false,
+                showMethodPicker = true,
+                methods = PaymentMethods.forSubscription(userCountry),
+                selectedPackage = package_,
+                userCountry = userCountry
+            )
+        }
+    }
+
+    fun dismissMethodPicker() {
+        _uiState.value = _uiState.value.copy(showMethodPicker = false)
+    }
+
+    /** Step 2: route the chosen method to its gateway. */
+    fun payWith(method: PaymentMethod, onPaymentUrlReady: (String) -> Unit) {
+        val package_ = selectedPackage ?: return
+        _uiState.value = _uiState.value.copy(showMethodPicker = false)
+        when (method) {
+            PaymentMethod.MOBILE_MONEY -> {
+                _uiState.value = _uiState.value.copy(
+                    showPawaPayModal = true,
+                    pawaPayProviders = PawaPay.providersFor(userCountry),
+                    pawaPayCountry = userCountry,
+                    selectedPawaPlan = package_,
+                    pawaPayStatus = PawaPayStatus.IDLE
+                )
+            }
+            PaymentMethod.CRYPTO -> payCrypto(package_, onPaymentUrlReady)
+            PaymentMethod.CARD -> payCard(package_, onPaymentUrlReady)
+            PaymentMethod.WALLET -> { /* Wallet is "coming soon" — disabled in the picker. */ }
+        }
+    }
+
+    private fun buildPaymentRequest(package_: Package) =
+        com.moreplex.moreplexplus.data.remote.dto.payment.PaymentRequest(
+            invoice = "INV-${System.currentTimeMillis()}",
+            amount = package_.price.toString(),
+            description = package_.priceText,
+            email = userEmail,
+            packageId = package_.id,
+            returnUrl = "moreplexplus://payment/success",
+            cancelUrl = null,
+            locationId = package_.locationId,
+            name = package_.name,
+            period = package_.period,
+            code = package_.code,
+            type = package_.type,
+            duration = package_.duration,
+            price = package_.price
+        )
+
+    private fun payCard(package_: Package, onPaymentUrlReady: (String) -> Unit) {
         viewModelScope.launch {
             try {
                 _uiState.value = _uiState.value.copy(isProcessingPayment = true)
-                
-                var userEmail = ""
-                var userCountry = ""
-                var userId = ""
-                var hasError = false
-
-                try {
-                    authRepository.getCurrentUser().collect { result ->
-                        when (result) {
-                            is Resource.Success<*> -> {
-                                val user = result.data as? com.moreplex.moreplexplus.domain.model.User
-                                userEmail = user?.email ?: ""
-                                userCountry = user?.country ?: ""
-                                userId = user?.id?.toString() ?: ""
-                            }
-                            is Resource.Error<*> -> {
-                                _uiState.value = _uiState.value.copy(
-                                    isProcessingPayment = false,
-                                    error = result.message ?: "Unable to retrieve user information. Please try again."
-                                )
-                                hasError = true
-                            }
-                            is Resource.Loading<*> -> {
-                            }
-                        }
-                    }
-                } catch (e: Exception) {
-                    _uiState.value = _uiState.value.copy(
-                        isProcessingPayment = false,
-                        error = "Unable to retrieve user information. Please try again."
-                    )
-                    return@launch
-                }
-                
-                if (hasError) {
-                    return@launch
-                }
-                
-                
-                if (userEmail.isEmpty()) {
-                    _uiState.value = _uiState.value.copy(
-                        isProcessingPayment = false,
-                        error = "User email is empty. Please log in again."
-                    )
-                    return@launch
-                }
-                
-                // Country-based payment routing, matching the web frontend:
-                //  - PawaPay countries -> mobile money modal (create-pawapay-payment)
-                //  - Nigeria           -> MoreplexPay/OPay (create-payment)
-                //  - other countries   -> PayPal (create-paypal-payment)
-                if (PawaPay.isPawaPayCountry(userCountry)) {
-                    _uiState.value = _uiState.value.copy(
-                        isProcessingPayment = false,
-                        showPawaPayModal = true,
-                        pawaPayProviders = PawaPay.providersFor(userCountry),
-                        pawaPayCountry = userCountry,
-                        selectedPawaPlan = package_,
-                        pawaPayStatus = PawaPayStatus.IDLE
-                    )
-                    return@launch
-                }
-
-                val invoice = "INV-${System.currentTimeMillis()}"
-
-                val paymentRequest = com.moreplex.moreplexplus.data.remote.dto.payment.PaymentRequest(
-                    invoice = invoice,
-                    amount = package_.price.toString(),
-                    description = package_.priceText,
-                    email = userEmail,
-                    packageId = package_.id,
-                    returnUrl = "moreplexplus://payment/success",
-                    cancelUrl = null,
-                    locationId = package_.locationId,
-                    name = package_.name,
-                    period = package_.period,
-                    code = package_.code,
-                    type = package_.type,
-                    duration = package_.duration,
-                    price = package_.price
-                )
-
+                val paymentRequest = buildPaymentRequest(package_)
                 val isNigeria = userCountry.equals("nigeria", ignoreCase = true)
                     || userCountry.equals("ng", ignoreCase = true)
 
                 if (isNigeria) {
-                    // Step 1: register order with backend to get real paymentRef
                     val createResponse = apiService.createPayment(locale = "en", request = paymentRequest)
                     if (!createResponse.isSuccessful || createResponse.body() == null) {
                         val errorMsg = try {
@@ -258,18 +270,16 @@ class SelectPlanViewModel @Inject constructor(
                         _uiState.value = _uiState.value.copy(isProcessingPayment = false, error = errorMsg)
                         return@launch
                     }
-                    // Step 2: launch OPay SDK with the backend-issued paymentRef
                     val paymentRef = createResponse.body()!!.data.paymentRef
                     preferencesManager.savePaymentReference(paymentRef)
-                    val amountKobo = (package_.price * 100).toLong()
                     _uiState.value = _uiState.value.copy(
                         isProcessingPayment = false,
                         pendingPaymentRef = paymentRef,
                         oPayLaunchParams = OPayLaunchParams(
                             reference   = paymentRef,
-                            amountKobo  = amountKobo,
+                            amountKobo  = (package_.price * 100).toLong(),
                             productName = package_.name,
-                            userId      = userId.toString(),
+                            userId      = userId,
                             userName    = "",
                             userPhone   = "",
                             userEmail   = userEmail
@@ -279,42 +289,47 @@ class SelectPlanViewModel @Inject constructor(
                 }
 
                 val response = apiService.createPayPalPayment(locale = "en", request = paymentRequest)
-
                 if (response.isSuccessful && response.body() != null) {
                     val paymentResponse = response.body()!!
-
-                    val paymentRef = paymentResponse.data.paymentRef
-                    preferencesManager.savePaymentReference(paymentRef)
-
-                    val paymentUrl = paymentResponse.data.redirectUrl
-                        ?: paymentResponse.data.approvalUrl
-                        ?: ""
-                    
-                    if (paymentUrl.isNotEmpty()) {
-                        onPaymentUrlReady(paymentUrl)
-                    } else {
-                        _uiState.value = _uiState.value.copy(
-                            isProcessingPayment = false,
-                            error = "Payment URL not available"
-                        )
-                    }
+                    preferencesManager.savePaymentReference(paymentResponse.data.paymentRef)
+                    val paymentUrl = paymentResponse.data.redirectUrl ?: paymentResponse.data.approvalUrl ?: ""
+                    if (paymentUrl.isNotEmpty()) onPaymentUrlReady(paymentUrl)
+                    else _uiState.value = _uiState.value.copy(isProcessingPayment = false, error = "Payment URL not available")
                 } else {
                     val errorMessage = try {
                         val errorBody = response.errorBody()?.string()
-                        if (errorBody != null) {
-                            val errorResponse = Gson().fromJson(errorBody, ErrorResponse::class.java)
-                            errorResponse.message
-                        } else {
-                            "Failed to initiate payment"
-                        }
-                    } catch (e: Exception) {
-                        "Failed to initiate payment"
-                    }
-                    
-                    _uiState.value = _uiState.value.copy(
-                        isProcessingPayment = false,
-                        error = errorMessage
-                    )
+                        if (errorBody != null) Gson().fromJson(errorBody, ErrorResponse::class.java).message
+                        else "Failed to initiate payment"
+                    } catch (e: Exception) { "Failed to initiate payment" }
+                    _uiState.value = _uiState.value.copy(isProcessingPayment = false, error = errorMessage)
+                }
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isProcessingPayment = false,
+                    error = e.message ?: "An error occurred during payment initiation"
+                )
+            }
+        }
+    }
+
+    private fun payCrypto(package_: Package, onPaymentUrlReady: (String) -> Unit) {
+        viewModelScope.launch {
+            try {
+                _uiState.value = _uiState.value.copy(isProcessingPayment = true)
+                val response = apiService.createNowPaymentsPayment(locale = "en", request = buildPaymentRequest(package_))
+                if (response.isSuccessful && response.body() != null) {
+                    val paymentResponse = response.body()!!
+                    preferencesManager.savePaymentReference(paymentResponse.data.paymentRef)
+                    val paymentUrl = paymentResponse.data.redirectUrl ?: paymentResponse.data.approvalUrl ?: ""
+                    if (paymentUrl.isNotEmpty()) onPaymentUrlReady(paymentUrl)
+                    else _uiState.value = _uiState.value.copy(isProcessingPayment = false, error = "Crypto payment is not available")
+                } else {
+                    val errorMessage = try {
+                        val errorBody = response.errorBody()?.string()
+                        if (errorBody != null) Gson().fromJson(errorBody, ErrorResponse::class.java).message
+                        else "Failed to create crypto invoice"
+                    } catch (e: Exception) { "Failed to create crypto invoice" }
+                    _uiState.value = _uiState.value.copy(isProcessingPayment = false, error = errorMessage)
                 }
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(

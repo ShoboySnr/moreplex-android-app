@@ -30,6 +30,8 @@ interface AuthRepository {
     
     suspend fun verifyEmail(email: String, token: String): Flow<Resource<User>>
     
+    suspend fun checkEmailVerification(id: Int, key: String): Flow<Resource<User>>
+    
     suspend fun getCurrentUser(): Flow<Resource<User>>
     
     suspend fun isLoggedIn(): Boolean

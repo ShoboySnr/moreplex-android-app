@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -237,8 +238,6 @@ fun RegisterScreenNew(
                         DropdownMenuItem(
                             text = { Text(text = countryItem.name, color = Color.White) },
                             onClick = {
-                                // The portal looks up the country by NAME (matches the web frontend),
-                                // not the ISO code — sending the code returns "country cannot be found".
                                 country = countryItem.name
                                 selectedCountryName = countryItem.name
                                 expandedCountry = false
@@ -364,8 +363,10 @@ private fun AuthField(
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(label) },
-        placeholder = { Text(placeholder) },
+        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        // Single-line + ellipsis so a long hint (e.g. "Enter your first name") can't wrap to a
+        // second line in the narrow half-width name fields and make them taller than the rest.
+        placeholder = { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         modifier = modifier.fillMaxWidth(),
         singleLine = true,
         shape = RoundedCornerShape(12.dp),

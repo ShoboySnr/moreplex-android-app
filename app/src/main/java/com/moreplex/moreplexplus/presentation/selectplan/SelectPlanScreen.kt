@@ -34,6 +34,7 @@ import com.moreplex.moreplexplus.R
 import com.moreplex.moreplexplus.domain.model.Package
 import com.moreplex.moreplexplus.core.i18n.tr
 import com.moreplex.moreplexplus.presentation.payment.OPayPaymentActivity
+import com.moreplex.moreplexplus.presentation.payment.PaymentMethodPickerSheet
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -276,7 +277,7 @@ fun SelectPlanScreen(
                                 selectedPackageId?.let { pkgId ->
                                     val selectedPkg = uiState.packages.find { it.id == pkgId }
                                     selectedPkg?.let {
-                                        viewModel.initiatePayment(it, onPlanSelected)
+                                        viewModel.choosePlan(it)
                                     }
                                 }
                             },
@@ -310,6 +311,17 @@ fun SelectPlanScreen(
                 }
             }
         }
+    }
+
+    // Payment-method picker
+    if (uiState.showMethodPicker) {
+        PaymentMethodPickerSheet(
+            methods = uiState.methods,
+            price = uiState.selectedPackage?.price?.toDoubleOrNull() ?: 0.0,
+            country = uiState.userCountry,
+            onSelect = { method -> viewModel.payWith(method, onPlanSelected) },
+            onDismiss = { viewModel.dismissMethodPicker() }
+        )
     }
 
     // PawaPay mobile money input modal

@@ -36,9 +36,12 @@ import com.moreplex.moreplexplus.R
 import com.moreplex.moreplexplus.core.i18n.tr
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.moreplex.moreplexplus.presentation.payment.OPayPaymentActivity
+import com.moreplex.moreplexplus.presentation.payment.PaymentMethodPickerSheet
+import com.moreplex.moreplexplus.presentation.payment.PaymentWebViewActivity
 import com.moreplex.moreplexplus.presentation.components.VtuSuccessOverlay
 import com.moreplex.moreplexplus.presentation.components.VtuSuccessDetail
 import com.moreplex.moreplexplus.presentation.components.VtuProcessingOverlay
+import com.moreplex.moreplexplus.presentation.components.VtuErrorOverlay
 import kotlinx.coroutines.flow.first
 
 data class Network(val id: String, val name: String, val color: Color, val logoRes: Int? = null)
@@ -171,6 +174,41 @@ fun AirtimeModuleScreen(
         oPayLauncher.launch(intent)
     }
 
+    // Crypto (NOWPayments) WebView launcher — polls the verify endpoint, delivers on settlement.
+    val cryptoLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        viewModel.clearCryptoInvoiceUrl()
+        if (result.resultCode == PaymentWebViewActivity.RESULT_SUCCESS) {
+            val amt = selectedAmount ?: customAmount.toIntOrNull() ?: 0
+            val netName = NETWORKS.firstOrNull { it.id == selectedNetworkId }?.name ?: selectedNetworkId
+            successData = AirtimePaid(amount = amt, phone = phoneNumber, network = netName, reference = uiState.requestId ?: "")
+            viewModel.verifyAndDeliver()
+            phoneNumber = ""; selectedAmount = null; customAmount = ""
+        }
+    }
+
+    LaunchedEffect(uiState.cryptoInvoiceUrl) {
+        val url = uiState.cryptoInvoiceUrl ?: return@LaunchedEffect
+        val intent = Intent(context, PaymentWebViewActivity::class.java).apply {
+            putExtra(PaymentWebViewActivity.EXTRA_PAYMENT_URL, url)
+            putExtra(PaymentWebViewActivity.EXTRA_TITLE, buyAirtimeTitle)
+            putExtra(PaymentWebViewActivity.EXTRA_REQUEST_ID, uiState.requestId)
+            putExtra(PaymentWebViewActivity.EXTRA_VERIFY_TYPE, "airtime")
+        }
+        cryptoLauncher.launch(intent)
+    }
+
+    if (uiState.showMethodPicker) {
+        PaymentMethodPickerSheet(
+            methods = uiState.methods,
+            price = uiState.pendingAmount,
+            country = uiState.userCountry,
+            onSelect = { viewModel.payWith(it) },
+            onDismiss = { viewModel.dismissMethodPicker() }
+        )
+    }
+
     // Handle purchase button click
     fun handlePurchase() {
         val amount = selectedAmount ?: customAmount.toIntOrNull() ?: 0
@@ -178,9 +216,15 @@ fun AirtimeModuleScreen(
         viewModel.purchase(network, phoneNumber, amount)
     }
 
-    // After payment: confirm delivery (poll verify), then show the transaction-details screen.
     if (uiState.isDelivering) {
         VtuProcessingOverlay(tr("completing_purchase"))
+        return
+    }
+    uiState.deliveryError?.let { error ->
+        VtuErrorOverlay(
+            message = error,
+            onDone = { viewModel.clearDelivery(); onBackToDashboard() }
+        )
         return
     }
     successData?.let { paid ->
@@ -200,10 +244,6 @@ fun AirtimeModuleScreen(
     }
 
     Scaffold(
-        // Hosted in MainScreen's Scaffold, which consumes the status-bar inset for non-tab
-        // screens — so windowInsets-based padding here resolves to 0. Read the RAW status-bar
-        // height (asPaddingValues bypasses inset consumption) and pad it ourselves, else the
-        // bar draws under the status bar and the title/back arrow get cut off.
         modifier = Modifier.padding(WindowInsets.statusBars.asPaddingValues()),
         topBar = {
             TopAppBar(
@@ -230,7 +270,6 @@ fun AirtimeModuleScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(start = 20.dp, end = 20.dp, bottom = 24.dp)
         ) {
-            // 1. Network dropdown + phone number + contact icon, inline on one row.
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -265,7 +304,6 @@ fun AirtimeModuleScreen(
                                 text = {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         AirtimeNetworkBadgeSmall(net)
-                                        Text(net.name, color = Color.White, fontSize = 14.sp)
                                     }
                                 },
                                 onClick = { selectedNetworkId = net.id; netExpanded = false }
@@ -373,6 +411,24 @@ fun AirtimeModuleScreen(
                     Text(tr("buy_airtime"), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
             }
+
+            if (selectedNetworkId.isNotEmpty() && phoneNumber.isNotEmpty() && (selectedAmount != null || customAmount.isNotEmpty())) {
+                Spacer(Modifier.height(20.dp))
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1A1A)),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(tr("transaction_summary"), fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                            color = Color.White, modifier = Modifier.padding(bottom = 10.dp))
+                        AirtimeSummaryRow(tr("network"), networks.firstOrNull { it.id == selectedNetworkId }?.name ?: "")
+                        AirtimeSummaryRow(tr("phone_number"), phoneNumber)
+                        val amount = selectedAmount ?: customAmount.toIntOrNull() ?: 0
+                        AirtimeSummaryRow(tr("amount"), "₦${String.format("%,d", amount)}")
+                    }
+                }
+            }
         }
     }
 }
@@ -381,6 +437,17 @@ fun AirtimeModuleScreen(
 private fun SectionLabel(text: String) {
     Text(text, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color(0xFF9CA3AF),
         modifier = Modifier.padding(bottom = 8.dp))
+}
+
+@Composable
+private fun AirtimeSummaryRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(label, fontSize = 13.sp, color = Color.Gray)
+        Text(value, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.White)
+    }
 }
 
 @Composable

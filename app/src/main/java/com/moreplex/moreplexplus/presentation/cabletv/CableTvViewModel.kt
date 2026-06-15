@@ -2,8 +2,11 @@ package com.moreplex.moreplexplus.presentation.cabletv
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.moreplex.moreplexplus.core.util.PaymentMethod
+import com.moreplex.moreplexplus.core.util.PaymentMethods
 import com.moreplex.moreplexplus.data.local.preferences.PreferencesManager
 import com.moreplex.moreplexplus.data.remote.api.MoreplexApiService
+import com.moreplex.moreplexplus.data.remote.dto.payment.CryptoInvoiceRequest
 import com.moreplex.moreplexplus.data.remote.dto.vtpass.CablePlan
 import com.moreplex.moreplexplus.data.remote.dto.vtpass.TvPurchaseRequest
 import com.moreplex.moreplexplus.data.remote.dto.vtpass.TvService
@@ -27,7 +30,12 @@ data class CableTvUiState(
     val isPurchasing: Boolean = false,
     val oPayLaunchParams: OPayLaunchParams? = null,
     val requestId: String? = null,
-    val purchaseError: String? = null
+    val purchaseError: String? = null,
+    val showMethodPicker: Boolean = false,
+    val methods: List<PaymentMethod> = PaymentMethods.vtu,
+    val cryptoInvoiceUrl: String? = null,
+    val pendingAmount: Double = 0.0,
+    val userCountry: String = ""
 )
 
 @HiltViewModel
@@ -38,6 +46,13 @@ class CableTvViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(CableTvUiState())
     val uiState: StateFlow<CableTvUiState> = _uiState.asStateFlow()
+
+    private var pendingPaymentRef: String? = null
+    private var pendingAmount = 0
+    private var pendingProductName = ""
+    private var pendingUserId = ""
+    private var pendingUserEmail = ""
+    private var pendingUserPhone = ""
 
     init { loadServices() }
 
@@ -94,23 +109,20 @@ class CableTvViewModel @Inject constructor(
                     val requestId = body.data?.requestId
                     val paymentRef = body.data?.paymentRef
                     if (requestId != null && paymentRef != null) {
-                        val userId = preferencesManager.userId.first()?.toString() ?: ""
-                        val userEmail = preferencesManager.userEmail.first() ?: ""
-                        val userPhone = preferencesManager.userPhoneNumber.first() ?: phone
-                        val amountKobo = planAmount.toLong() * 100L
+                        pendingPaymentRef = paymentRef
+                        pendingAmount = planAmount
+                        pendingProductName = plan.name ?: "Cable TV"
+                        pendingUserId = preferencesManager.userId.first()?.toString() ?: ""
+                        pendingUserEmail = preferencesManager.userEmail.first() ?: ""
+                        pendingUserPhone = preferencesManager.userPhoneNumber.first() ?: phone
+                        val country = preferencesManager.userCountry.first() ?: ""
                         _uiState.update {
                             it.copy(
                                 isPurchasing = false,
                                 requestId = requestId,
-                                oPayLaunchParams = OPayLaunchParams(
-                                    reference = paymentRef,
-                                    amountKobo = amountKobo,
-                                    productName = plan.name ?: "Cable TV",
-                                    userId = userId,
-                                    userName = "",
-                                    userPhone = userPhone,
-                                    userEmail = userEmail
-                                )
+                                showMethodPicker = true,
+                                pendingAmount = planAmount.toDouble(),
+                                userCountry = country
                             )
                         }
                     } else {
@@ -124,6 +136,57 @@ class CableTvViewModel @Inject constructor(
             }
         }
     }
+
+    fun dismissMethodPicker() { _uiState.update { it.copy(showMethodPicker = false) } }
+
+    /** Route the chosen payment method (the transaction is already created). */
+    fun payWith(method: PaymentMethod) {
+        _uiState.update { it.copy(showMethodPicker = false) }
+        when (method) {
+            PaymentMethod.CRYPTO -> payCrypto()
+            else -> _uiState.update {
+                it.copy(
+                    oPayLaunchParams = OPayLaunchParams(
+                        reference = pendingPaymentRef ?: return,
+                        amountKobo = pendingAmount.toLong() * 100L,
+                        productName = pendingProductName,
+                        userId = pendingUserId,
+                        userName = "",
+                        userPhone = pendingUserPhone,
+                        userEmail = pendingUserEmail
+                    )
+                )
+            }
+        }
+    }
+
+    private fun payCrypto() {
+        val rid = _uiState.value.requestId ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isPurchasing = true) }
+            try {
+                val response = api.createCryptoInvoice(
+                    locale = "en",
+                    request = CryptoInvoiceRequest(
+                        reference = rid,
+                        amount = pendingAmount.toDouble(),
+                        description = pendingProductName,
+                        returnUrl = "moreplexplus://payment/success"
+                    )
+                )
+                val url = response.body()?.data?.redirectUrl
+                if (response.isSuccessful && !url.isNullOrBlank()) {
+                    _uiState.update { it.copy(isPurchasing = false, cryptoInvoiceUrl = url) }
+                } else {
+                    _uiState.update { it.copy(isPurchasing = false, purchaseError = "Failed to create crypto invoice") }
+                }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(isPurchasing = false, purchaseError = e.message ?: "An error occurred") }
+            }
+        }
+    }
+
+    fun clearCryptoInvoiceUrl() { _uiState.update { it.copy(cryptoInvoiceUrl = null) } }
 
     fun clearOPayLaunchParams() { _uiState.update { it.copy(oPayLaunchParams = null) } }
     fun clearPurchaseError() { _uiState.update { it.copy(purchaseError = null) } }

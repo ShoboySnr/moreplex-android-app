@@ -37,6 +37,7 @@ class PreferencesManager @Inject constructor(
         val USER_FIRST_NAME = stringPreferencesKey("user_first_name")
         val USER_PHONE_NUMBER = stringPreferencesKey("user_phone_number")
         val USER_COUNTRY = stringPreferencesKey("user_country")
+        val USER_SUBSCRIBED = booleanPreferencesKey("user_subscribed")
         val LOCALE = stringPreferencesKey(Constants.PREF_LOCALE)
         val IS_LOGGED_IN = booleanPreferencesKey(Constants.PREF_IS_LOGGED_IN)
         val PAYMENT_REFERENCE = stringPreferencesKey("payment_reference")
@@ -150,6 +151,18 @@ class PreferencesManager @Inject constructor(
     suspend fun saveUserCountry(country: String) {
         dataStore.edit { preferences ->
             preferences[PreferencesKeys.USER_COUNTRY] = country
+        }
+    }
+
+    // Whether the user has an active subscription — gates the content modules
+    // (Movies / Live TV / Offline Movies / Learn).
+    val userSubscribed: Flow<Boolean> = dataStore.data.map { preferences ->
+        preferences[PreferencesKeys.USER_SUBSCRIBED] ?: false
+    }
+
+    suspend fun saveUserSubscribed(subscribed: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.USER_SUBSCRIBED] = subscribed
         }
     }
 

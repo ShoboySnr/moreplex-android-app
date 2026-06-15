@@ -80,6 +80,8 @@
   "no_movies_available": "Bafilme ezali te pona lolenge oyo",
   "recent_movies": "Bafilme ya sika",
   "coming_soon": "Ekoya Noki",
+  "learn": "Learn",
+  "learn_coming_soon_description": "We're working on something amazing on this page! Coming soon.",
   "most_watched_movies": "Bafilme Oyo Batali Mingi",
   "featured_content": "Makambo oyo ezali na kati",
   "featured_movies": "Bafilme oyo ezali na kati",
@@ -182,7 +184,7 @@
   "watch_everywhere_description": "Tambolá bafilme mpe baemisyo ya televizyo oyo ezangi ndelo na telefone, na tablette, ordinatɛrɛ ya moke, mpe na televizyo na yo kozanga kofuta mbongo mingi.",
   "download_your_shows_to_watch_offline": "Télécharger ba émissions na yo po otala hors ligne.",
   "download_your_shows_to_watch_offline_description": "Bomba ba préférés na yo facilement pe zala toujours na eloko ya kotala.",
-  "welcome_back": "Hi",
+  "welcome_back": "Welcome Back",
   "copyright": "Copyright",
   "Go_Home": "Kende Ndako",
   "moreplex_brandstory_title": "Lisolo ya Elembo Moreplex",
@@ -367,5 +369,12 @@
   "profiles_who_title": "Nani azali kosalela Moreplex?",
   "profiles_who_subtitle": "Pona profil na yo mpo na kobongisa bomoni na yo.",
   "offline_movies": "Bafilme ya offline",
-  "services": "Misala"
+  "services": "Misala",
+  "choose_payment_method": "Pona lolenge ya kofuta",
+  "pay_with_card": "Karte / Banki",
+  "card_bank_transfer": "Futa na karte to transfert ya banki",
+  "pay_with_mobile_money": "Futa na mbongo ya telefone",
+  "pay_with_crypto": "Crypto",
+  "pay_with_crypto_subtitle": "Futa na Bitcoin, USDT mpe mosusu",
+  "login": "Kota"
 }

@@ -27,6 +27,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.moreplex.moreplexplus.core.i18n.tr
 import com.moreplex.moreplexplus.data.remote.dto.vtpass.CablePlan
 import com.moreplex.moreplexplus.presentation.payment.OPayPaymentActivity
+import com.moreplex.moreplexplus.presentation.payment.PaymentMethodPickerSheet
+import com.moreplex.moreplexplus.presentation.payment.PaymentWebViewActivity
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -78,6 +80,38 @@ fun CableTvModuleScreen(
             putExtra(OPayPaymentActivity.EXTRA_USER_EMAIL,   params.userEmail)
         }
         oPayLauncher.launch(intent)
+    }
+
+    // Crypto (NOWPayments) WebView launcher — polls verify, delivers on settlement.
+    val cryptoLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        viewModel.clearCryptoInvoiceUrl()
+        if (result.resultCode == PaymentWebViewActivity.RESULT_SUCCESS) {
+            android.widget.Toast.makeText(context, "Cable TV subscription successful", android.widget.Toast.LENGTH_LONG).show()
+            smartcard = ""; selectedPlan = null
+        }
+    }
+
+    LaunchedEffect(uiState.cryptoInvoiceUrl) {
+        val url = uiState.cryptoInvoiceUrl ?: return@LaunchedEffect
+        val intent = Intent(context, PaymentWebViewActivity::class.java).apply {
+            putExtra(PaymentWebViewActivity.EXTRA_PAYMENT_URL, url)
+            putExtra(PaymentWebViewActivity.EXTRA_TITLE, title)
+            putExtra(PaymentWebViewActivity.EXTRA_REQUEST_ID, uiState.requestId)
+            putExtra(PaymentWebViewActivity.EXTRA_VERIFY_TYPE, "bill")
+        }
+        cryptoLauncher.launch(intent)
+    }
+
+    if (uiState.showMethodPicker) {
+        PaymentMethodPickerSheet(
+            methods = uiState.methods,
+            price = uiState.pendingAmount,
+            country = uiState.userCountry,
+            onSelect = { viewModel.payWith(it) },
+            onDismiss = { viewModel.dismissMethodPicker() }
+        )
     }
 
     LaunchedEffect(uiState.purchaseError) {

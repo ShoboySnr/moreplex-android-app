@@ -43,7 +43,7 @@ class PaymentWebViewActivity : ComponentActivity() {
         const val EXTRA_PAYMENT_URL = "payment_url"
         const val EXTRA_TITLE = "title"
         const val EXTRA_REQUEST_ID = "request_id"
-        const val EXTRA_VERIFY_TYPE = "verify_type" // "airtime" or "data"
+        const val EXTRA_VERIFY_TYPE = "verify_type"
         const val RESULT_SUCCESS = 1
         const val RESULT_FAILED = 2
         const val RESULT_CANCELLED = 3
@@ -83,7 +83,7 @@ class PaymentWebViewActivity : ComponentActivity() {
     /** Poll vtpass/{type}/verify/{requestId} until the backend confirms the payment. */
     private fun startPolling(requestId: String, verifyType: String) {
         lifecycleScope.launch {
-            repeat(60) { // ~3 min at 3s intervals
+            repeat(30) { // ~90s at 3s intervals
                 if (completed || !isActive) return@launch
                 delay(3000)
                 if (completed || !isActive) return@launch
@@ -91,14 +91,29 @@ class PaymentWebViewActivity : ComponentActivity() {
                     val ok = when (verifyType) {
                         "bill" -> {
                             val r = api.verifyBill(requestId)
+                            // Check for vtpass_failed status - payment successful but delivery failed
+                            if (r.body()?.data?.status == "vtpass_failed") {
+                                finishWith(RESULT_FAILED)
+                                return@launch
+                            }
                             r.isSuccessful && r.body()?.success == true
                         }
                         "data" -> {
                             val r = api.verifyData(requestId)
+                            // Check for vtpass_failed status - payment successful but delivery failed
+                            if (r.body()?.data?.status == "vtpass_failed") {
+                                finishWith(RESULT_FAILED)
+                                return@launch
+                            }
                             r.isSuccessful && r.body()?.success == true
                         }
                         else -> {
                             val r = api.verifyAirtime(requestId)
+                            // Check for vtpass_failed status - payment successful but delivery failed
+                            if (r.body()?.data?.status == "vtpass_failed") {
+                                finishWith(RESULT_FAILED)
+                                return@launch
+                            }
                             r.isSuccessful && r.body()?.success == true
                         }
                     }
@@ -131,6 +146,8 @@ fun PaymentWebViewScreen(
 ) {
     var isLoading by remember { mutableStateOf(true) }
     var currentUrl by remember { mutableStateOf(paymentUrl) }
+    var webView by remember { mutableStateOf<WebView?>(null) }
+    var canGoBack by remember { mutableStateOf(false) }
     
     Scaffold(
         topBar = {
@@ -143,10 +160,16 @@ fun PaymentWebViewScreen(
                     ) 
                 },
                 navigationIcon = {
-                    IconButton(onClick = onClose) {
+                    IconButton(onClick = {
+                        if (canGoBack && webView?.canGoBack() == true) {
+                            webView?.goBack()
+                        } else {
+                            onClose()
+                        }
+                    }) {
                         Icon(
-                            Icons.Default.Close, 
-                            contentDescription = tr("close"),
+                            if (canGoBack) Icons.Default.ArrowBack else Icons.Default.Close,
+                            contentDescription = if (canGoBack) tr("back") else tr("close"),
                             tint = Color.White
                         )
                     }
@@ -168,7 +191,9 @@ fun PaymentWebViewScreen(
                 url = paymentUrl,
                 onLoadingChanged = { loading -> isLoading = loading },
                 onUrlChanged = { url -> currentUrl = url },
-                onPaymentComplete = onPaymentComplete
+                onPaymentComplete = onPaymentComplete,
+                onWebViewCreated = { wv -> webView = wv },
+                onCanGoBackChanged = { canBack -> canGoBack = canBack }
             )
             
             // Loading indicator
@@ -203,7 +228,9 @@ fun PaymentWebView(
     url: String,
     onLoadingChanged: (Boolean) -> Unit,
     onUrlChanged: (String) -> Unit,
-    onPaymentComplete: (Boolean) -> Unit
+    onPaymentComplete: (Boolean) -> Unit,
+    onWebViewCreated: (WebView) -> Unit,
+    onCanGoBackChanged: (Boolean) -> Unit
 ) {
     AndroidView(
         factory = { context ->
@@ -222,11 +249,13 @@ fun PaymentWebView(
                         super.onPageStarted(view, url, favicon)
                         onLoadingChanged(true)
                         url?.let { onUrlChanged(it) }
+                        view?.let { onCanGoBackChanged(it.canGoBack()) }
                     }
                     
                     override fun onPageFinished(view: WebView?, url: String?) {
                         super.onPageFinished(view, url)
                         onLoadingChanged(false)
+                        view?.let { onCanGoBackChanged(it.canGoBack()) }
                         
                         // Check if payment was successful or failed based on URL
                         url?.let { currentUrl ->
@@ -254,6 +283,7 @@ fun PaymentWebView(
                     }
                 }
                 
+                onWebViewCreated(this)
                 loadUrl(url)
             }
         },

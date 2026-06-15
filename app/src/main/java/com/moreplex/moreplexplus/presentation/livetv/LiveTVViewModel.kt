@@ -18,15 +18,24 @@ data class LiveTVUiState(
     val categories: List<LiveChannelCategory> = emptyList(),
     val selectedChannel: LiveChannel? = null,
     val selectedCategory: String? = null,
+    val selectedCountry: String? = null,
     val currentPage: Int = 1,
     val pagination: ChannelPagination? = null,
     val isLoadingChannels: Boolean = false,
     val isLoadingMore: Boolean = false,
     val isLoadingCategories: Boolean = false,
-    val error: String? = null
+    val error: String? = null,
+    val searchQuery: String = ""
 ) {
     val hasMorePages: Boolean
         get() = pagination?.let { currentPage < it.lastPage } ?: false
+
+    val filteredChannels: List<LiveChannel>
+        get() = if (searchQuery.isBlank()) {
+            channels
+        } else {
+            channels.filter { it.title.contains(searchQuery, ignoreCase = true) }
+        }
 }
 
 @HiltViewModel
@@ -85,7 +94,7 @@ class LiveTVViewModel @Inject constructor(
                 if (append) it.copy(isLoadingMore = true) else it.copy(isLoadingChannels = true, error = null)
             }
 
-            getLiveChannelsUseCase(category, page, slug).collect { result ->
+            getLiveChannelsUseCase(category, page, slug, _uiState.value.selectedCountry).collect { result ->
                 when (result) {
                     is Resource.Success -> {
                         val (newChannels, pagination) = result.data ?: Pair(emptyList(), null)
@@ -135,6 +144,15 @@ class LiveTVViewModel @Inject constructor(
     fun filterByCategory(categorySlug: String?) {
         _uiState.update { it.copy(selectedCategory = categorySlug) }
         loadChannels(category = categorySlug, page = 1)
+    }
+
+    fun filterByCountry(countryCode: String?) {
+        _uiState.update { it.copy(selectedCountry = countryCode) }
+        loadChannels(category = _uiState.value.selectedCategory, page = 1)
+    }
+
+    fun updateSearchQuery(query: String) {
+        _uiState.update { it.copy(searchQuery = query) }
     }
 
     fun loadPage(page: Int) {

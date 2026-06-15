@@ -36,6 +36,25 @@ data class PaymentDataDto(
     @SerializedName("deposit_id") val depositId: String?
 )
 
+data class CryptoInvoiceRequest(
+    @SerializedName("reference") val reference: String,
+    @SerializedName("amount") val amount: Double,
+    @SerializedName("currency") val currency: String = "ngn",
+    @SerializedName("description") val description: String,
+    @SerializedName("return_url") val returnUrl: String
+)
+
+data class CryptoInvoiceResponse(
+    @SerializedName("status") val status: Boolean,
+    @SerializedName("data") val data: CryptoInvoiceDataDto
+)
+
+data class CryptoInvoiceDataDto(
+    @SerializedName("reference") val reference: String?,
+    @SerializedName("redirect_url") val redirectUrl: String?,
+    @SerializedName("invoice_id") val invoiceId: String?
+)
+
 data class PaymentVerificationResponse(
     @SerializedName("status") val status: Boolean,
     @SerializedName("message") val message: String,

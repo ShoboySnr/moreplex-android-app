@@ -2,8 +2,11 @@ package com.moreplex.moreplexplus.presentation.data
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.moreplex.moreplexplus.core.util.PaymentMethod
+import com.moreplex.moreplexplus.core.util.PaymentMethods
 import com.moreplex.moreplexplus.data.local.preferences.PreferencesManager
 import com.moreplex.moreplexplus.data.remote.api.MoreplexApiService
+import com.moreplex.moreplexplus.data.remote.dto.payment.CryptoInvoiceRequest
 import com.moreplex.moreplexplus.data.remote.dto.vtpass.DataPlanDto
 import com.moreplex.moreplexplus.data.remote.dto.vtpass.DataPurchaseRequest
 import com.moreplex.moreplexplus.presentation.selectplan.OPayLaunchParams
@@ -12,14 +15,8 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-data class DataPlanGroup(
-    val label: String,
-    val order: Int,
-    val plans: List<DataPlan>
-)
-
 data class DataPlansUiState(
-    val groups: List<DataPlanGroup> = emptyList(),
+    val plans: List<DataPlan> = emptyList(),
     val isLoading: Boolean = false,
     val error: String? = null,
     val isPurchasing: Boolean = false,
@@ -28,7 +25,12 @@ data class DataPlansUiState(
     val purchaseError: String? = null,
     val isDelivering: Boolean = false,
     val delivered: Boolean = false,
-    val deliveryPending: Boolean = false
+    val deliveryPending: Boolean = false,
+    val showMethodPicker: Boolean = false,
+    val methods: List<PaymentMethod> = PaymentMethods.vtu,
+    val cryptoInvoiceUrl: String? = null,
+    val pendingAmount: Double = 0.0,
+    val userCountry: String = ""
 )
 
 @HiltViewModel
@@ -40,27 +42,29 @@ class DataViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(DataPlansUiState())
     val uiState: StateFlow<DataPlansUiState> = _uiState.asStateFlow()
 
-    private val plansCache = mutableMapOf<String, List<DataPlanGroup>>()
+    private val plansCache = mutableMapOf<String, List<DataPlan>>()
+
+    private var pendingPaymentRef: String? = null
+    private var pendingAmount = 0
+    private var pendingProductName = ""
+    private var pendingUserId = ""
+    private var pendingUserEmail = ""
+    private var pendingUserPhone = ""
 
     fun loadPlans(network: String) {
         plansCache[network]?.let { cached ->
-            _uiState.update { it.copy(isLoading = false, error = null, groups = cached) }
+            _uiState.update { it.copy(isLoading = false, error = null, plans = cached) }
             return
         }
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null, groups = emptyList()) }
+            _uiState.update { it.copy(isLoading = true, error = null, plans = emptyList()) }
             try {
                 val response = api.getDataPlans(network)
                 val body = response.body()
                 if (response.isSuccessful && (body?.success == true || body?.status == true)) {
-                    val groups = body?.data?.mapNotNull { g ->
-                        val label = g.label ?: "Other"
-                        val order = g.order ?: 0
-                        val plans = g.plans.mapNotNull { it.toDataPlan(label, order) }
-                        if (plans.isEmpty()) null else DataPlanGroup(label, order, plans)
-                    } ?: emptyList()
-                    plansCache[network] = groups
-                    _uiState.update { it.copy(isLoading = false, groups = groups) }
+                    val plans = body?.data?.mapNotNull { it.toDataPlan() } ?: emptyList()
+                    plansCache[network] = plans
+                    _uiState.update { it.copy(isLoading = false, plans = plans) }
                 } else {
                     _uiState.update { it.copy(isLoading = false, error = "Could not load data plans") }
                 }
@@ -91,23 +95,20 @@ class DataViewModel @Inject constructor(
                     val requestId = body.data?.requestId
                     val paymentRef = body.data?.paymentRef
                     if (requestId != null && paymentRef != null) {
-                        val userId = preferencesManager.userId.first()?.toString() ?: ""
-                        val userEmail = preferencesManager.userEmail.first() ?: ""
-                        val userPhone = preferencesManager.userPhoneNumber.first() ?: phoneNumber
-                        val amountKobo = plan.amount.toLong() * 100L
+                        pendingPaymentRef = paymentRef
+                        pendingAmount = plan.amount
+                        pendingProductName = "${plan.dataSize} Data - $network"
+                        pendingUserId = preferencesManager.userId.first()?.toString() ?: ""
+                        pendingUserEmail = preferencesManager.userEmail.first() ?: ""
+                        pendingUserPhone = preferencesManager.userPhoneNumber.first() ?: phoneNumber
+                        val country = preferencesManager.userCountry.first() ?: ""
                         _uiState.update {
                             it.copy(
                                 isPurchasing = false,
                                 requestId = requestId,
-                                oPayLaunchParams = OPayLaunchParams(
-                                    reference = paymentRef,
-                                    amountKobo = amountKobo,
-                                    productName = "${plan.dataSize} Data - $network",
-                                    userId = userId,
-                                    userName = "",
-                                    userPhone = userPhone,
-                                    userEmail = userEmail
-                                )
+                                showMethodPicker = true,
+                                pendingAmount = plan.amount.toDouble(),
+                                userCountry = country
                             )
                         }
                     } else {
@@ -129,11 +130,22 @@ class DataViewModel @Inject constructor(
         val rid = _uiState.value.requestId ?: return
         viewModelScope.launch {
             _uiState.update { it.copy(isDelivering = true, delivered = false, deliveryPending = false) }
-            repeat(20) {
+            repeat(30) {
                 try {
                     val resp = api.verifyData(rid)
                     if (resp.isSuccessful && resp.body()?.success == true) {
                         _uiState.update { it.copy(isDelivering = false, delivered = true) }
+                        return@launch
+                    }
+                    // Check for vtpass_failed status - payment successful but delivery failed
+                    if (resp.body()?.data?.status == "vtpass_failed") {
+                        _uiState.update {
+                            it.copy(
+                                isDelivering = false,
+                                delivered = false,
+                                purchaseError = resp.body()?.message ?: "Payment successful but data delivery failed. Please contact support."
+                            )
+                        }
                         return@launch
                     }
                 } catch (_: Exception) { /* keep polling */ }
@@ -143,6 +155,57 @@ class DataViewModel @Inject constructor(
         }
     }
 
+    fun dismissMethodPicker() { _uiState.update { it.copy(showMethodPicker = false) } }
+
+    /** Route the chosen payment method (the transaction is already created). */
+    fun payWith(method: PaymentMethod) {
+        _uiState.update { it.copy(showMethodPicker = false) }
+        when (method) {
+            PaymentMethod.CRYPTO -> payCrypto()
+            else -> _uiState.update {
+                it.copy(
+                    oPayLaunchParams = OPayLaunchParams(
+                        reference = pendingPaymentRef ?: return,
+                        amountKobo = pendingAmount.toLong() * 100L,
+                        productName = pendingProductName,
+                        userId = pendingUserId,
+                        userName = "",
+                        userPhone = pendingUserPhone,
+                        userEmail = pendingUserEmail
+                    )
+                )
+            }
+        }
+    }
+
+    private fun payCrypto() {
+        val rid = _uiState.value.requestId ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isPurchasing = true) }
+            try {
+                val response = api.createCryptoInvoice(
+                    locale = "en",
+                    request = CryptoInvoiceRequest(
+                        reference = rid,
+                        amount = pendingAmount.toDouble(),
+                        description = pendingProductName,
+                        returnUrl = "moreplexplus://payment/success"
+                    )
+                )
+                val url = response.body()?.data?.redirectUrl
+                if (response.isSuccessful && !url.isNullOrBlank()) {
+                    _uiState.update { it.copy(isPurchasing = false, cryptoInvoiceUrl = url) }
+                } else {
+                    _uiState.update { it.copy(isPurchasing = false, purchaseError = "Failed to create crypto invoice") }
+                }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(isPurchasing = false, purchaseError = e.message ?: "An error occurred") }
+            }
+        }
+    }
+
+    fun clearCryptoInvoiceUrl() { _uiState.update { it.copy(cryptoInvoiceUrl = null) } }
+
     fun clearDelivery() {
         _uiState.update { it.copy(isDelivering = false, delivered = false, deliveryPending = false, requestId = null) }
     }
@@ -151,7 +214,7 @@ class DataViewModel @Inject constructor(
     fun clearPurchaseResult() { _uiState.update { it.copy(purchaseError = null) } }
 }
 
-private fun DataPlanDto.toDataPlan(validityLabel: String, order: Int): DataPlan? {
+private fun DataPlanDto.toDataPlan(): DataPlan? {
     val code = variationCode?.takeIf { it.isNotBlank() } ?: return null
     val amt = amount ?: 0
     val size = extractSize(name)
@@ -159,12 +222,12 @@ private fun DataPlanDto.toDataPlan(validityLabel: String, order: Int): DataPlan?
         id = code,
         name = name ?: size,
         dataSize = size.ifBlank { name ?: "" },
-        validity = validity?.takeIf { it.isNotBlank() } ?: validityLabel,
+        validity = validity?.takeIf { it.isNotBlank() } ?: "",
         amount = amt,
         variationCode = code,
         serviceId = serviceId ?: "",
         category = category ?: "",
-        categoryOrder = order
+        categoryOrder = 0
     )
 }
 

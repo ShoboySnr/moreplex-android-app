@@ -41,6 +41,13 @@ interface MoreplexApiService {
         @Body request: Map<String, String>
     ): Response<AuthResponse>
     
+    @GET("verify-email")
+    suspend fun checkEmailVerification(
+        @Query("id") id: Int,
+        @Query("key") key: String,
+        @Query("locale") locale: String
+    ): Response<AuthResponse>
+    
     @POST("forgot-password")
     suspend fun forgotPassword(
         @Query("locale") locale: String,
@@ -344,6 +351,18 @@ interface MoreplexApiService {
         @Body request: com.moreplex.moreplexplus.data.remote.dto.payment.PaymentRequest
     ): Response<com.moreplex.moreplexplus.data.remote.dto.payment.PaymentResponse>
 
+    @POST("create-nowpayments-payment")
+    suspend fun createNowPaymentsPayment(
+        @Query("locale") locale: String,
+        @Body request: com.moreplex.moreplexplus.data.remote.dto.payment.PaymentRequest
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.payment.PaymentResponse>
+
+    @POST("crypto/invoice")
+    suspend fun createCryptoInvoice(
+        @Query("locale") locale: String,
+        @Body request: com.moreplex.moreplexplus.data.remote.dto.payment.CryptoInvoiceRequest
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.payment.CryptoInvoiceResponse>
+
     @GET("verify-payment/{reference}")
     suspend fun verifyPayment(
         @Path("reference") reference: String,
@@ -592,4 +611,20 @@ interface MoreplexApiService {
         @Path("profileId") profileId: String,
         @Query("watchable_id") watchableId: Int
     ): Response<Unit>
+
+    // ==================== Transaction History ====================
+
+    @GET("vtugate/transactions")
+    suspend fun getTransactions(
+        @Query("type") type: String? = null,
+        @Query("month") month: Int? = null,
+        @Query("year") year: Int? = null,
+        @Query("profile_id") profileId: String? = null,
+        @Query("per_page") perPage: Int = 50
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.transaction.TransactionListResponse>
+
+    @GET("vtugate/transactions/{id}")
+    suspend fun getTransaction(
+        @Path("id") id: String
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.transaction.TransactionDetailResponse>
 }

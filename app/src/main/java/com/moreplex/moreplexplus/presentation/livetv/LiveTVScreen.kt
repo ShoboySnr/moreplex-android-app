@@ -79,6 +79,14 @@ fun LiveTVScreen(
             selectedCategory = uiState.selectedCategory,
             onCategorySelected = { category ->
                 viewModel.filterByCategory(category)
+            },
+            selectedCountry = uiState.selectedCountry,
+            onCountrySelected = { country ->
+                viewModel.filterByCountry(country)
+            },
+            searchQuery = uiState.searchQuery,
+            onSearchQueryChange = { query ->
+                viewModel.updateSearchQuery(query)
             }
         )
 
@@ -96,14 +104,14 @@ fun LiveTVScreen(
                     onRetry = { viewModel.retry() }
                 )
             }
-            uiState.channels.isEmpty() -> {
+            uiState.filteredChannels.isEmpty() && !uiState.isLoadingChannels -> {
                 // Empty state
                 EmptyState()
             }
             else -> {
                 // Channel list (infinite scroll)
                 ChannelList(
-                    channels = uiState.channels,
+                    channels = uiState.filteredChannels,
                     selectedChannel = uiState.selectedChannel,
                     onChannelClick = onChannelClick,
                     isLoadingMore = uiState.isLoadingMore,
@@ -121,6 +129,8 @@ fun LiveTVHeader(
     categories: List<com.moreplex.moreplexplus.domain.model.LiveChannelCategory>,
     selectedCategory: String?,
     onCategorySelected: (String?) -> Unit,
+    selectedCountry: String?,
+    onCountrySelected: (String?) -> Unit,
     searchQuery: String = "",
     onSearchQueryChange: (String) -> Unit = {}
 ) {
@@ -248,15 +258,14 @@ fun LiveTVHeader(
             
             // Country dropdown
             var countryExpanded by remember { mutableStateOf(false) }
-            var selectedCountry by remember { mutableStateOf<String?>(null) }
-            
+
             ExposedDropdownMenuBox(
                 expanded = countryExpanded,
                 onExpandedChange = { countryExpanded = it },
                 modifier = Modifier.weight(1f)
             ) {
                 OutlinedTextField(
-                    value = selectedCountry ?: "All Countries",
+                    value = selectedCountry ?: tr("LiveTV.all_countries"),
                     onValueChange = {},
                     readOnly = true,
                     trailingIcon = {
@@ -274,7 +283,7 @@ fun LiveTVHeader(
                     shape = RoundedCornerShape(8.dp),
                     textStyle = LocalTextStyle.current.copy(fontSize = 12.sp)
                 )
-                
+
                 ExposedDropdownMenu(
                     expanded = countryExpanded,
                     onDismissRequest = { countryExpanded = false },
@@ -283,9 +292,8 @@ fun LiveTVHeader(
                     DropdownMenuItem(
                         text = { Text(tr("LiveTV.all_countries"), color = Color.White) },
                         onClick = {
-                            selectedCountry = null
+                            onCountrySelected(null)
                             countryExpanded = false
-                            // TODO: Implement country filter
                         },
                         colors = MenuDefaults.itemColors(
                             textColor = Color.White
@@ -295,9 +303,8 @@ fun LiveTVHeader(
                         DropdownMenuItem(
                             text = { Text(country, color = Color.White) },
                             onClick = {
-                                selectedCountry = country
+                                onCountrySelected(country)
                                 countryExpanded = false
-                                // TODO: Implement country filter
                             },
                             colors = MenuDefaults.itemColors(
                                 textColor = Color.White
@@ -321,7 +328,7 @@ fun ChannelList(
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
 
     // Trigger loading the next page as the user nears the end of the list
-    LaunchedEffect(listState) {
+    LaunchedEffect(listState, channels.size) {
         androidx.compose.runtime.snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
             .collect { lastVisible ->
                 if (lastVisible != null && lastVisible >= channels.size - 3) {

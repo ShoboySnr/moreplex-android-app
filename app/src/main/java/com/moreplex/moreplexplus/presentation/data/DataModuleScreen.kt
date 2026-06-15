@@ -38,9 +38,12 @@ import androidx.compose.ui.unit.sp
 import com.moreplex.moreplexplus.R
 import com.moreplex.moreplexplus.core.i18n.tr
 import com.moreplex.moreplexplus.presentation.payment.OPayPaymentActivity
+import com.moreplex.moreplexplus.presentation.payment.PaymentMethodPickerSheet
+import com.moreplex.moreplexplus.presentation.payment.PaymentWebViewActivity
 import com.moreplex.moreplexplus.presentation.components.VtuSuccessOverlay
 import com.moreplex.moreplexplus.presentation.components.VtuSuccessDetail
 import com.moreplex.moreplexplus.presentation.components.VtuProcessingOverlay
+import com.moreplex.moreplexplus.presentation.components.VtuErrorOverlay
 import com.moreplex.moreplexplus.presentation.airtime.networkVisual
 import com.moreplex.moreplexplus.presentation.airtime.detectNigerianNetwork
 import androidx.compose.foundation.lazy.LazyRow
@@ -135,6 +138,46 @@ fun DataModuleScreen(
         oPayLauncher.launch(intent)
     }
 
+    // Crypto (NOWPayments) WebView launcher — polls verify, delivers on settlement.
+    val cryptoLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        viewModel.clearCryptoInvoiceUrl()
+        if (result.resultCode == PaymentWebViewActivity.RESULT_SUCCESS) {
+            val plan = selectedPlan
+            successData = DataPaid(
+                amount = plan?.amount ?: 0,
+                phone = phoneNumber,
+                network = selectedNetworkId.uppercase(),
+                plan = plan?.name ?: "",
+                reference = plansState.requestId ?: ""
+            )
+            viewModel.verifyAndDeliver()
+            selectedPlan = null
+        }
+    }
+
+    LaunchedEffect(plansState.cryptoInvoiceUrl) {
+        val url = plansState.cryptoInvoiceUrl ?: return@LaunchedEffect
+        val intent = Intent(context, PaymentWebViewActivity::class.java).apply {
+            putExtra(PaymentWebViewActivity.EXTRA_PAYMENT_URL, url)
+            putExtra(PaymentWebViewActivity.EXTRA_TITLE, buyDataTitle)
+            putExtra(PaymentWebViewActivity.EXTRA_REQUEST_ID, plansState.requestId)
+            putExtra(PaymentWebViewActivity.EXTRA_VERIFY_TYPE, "data")
+        }
+        cryptoLauncher.launch(intent)
+    }
+
+    if (plansState.showMethodPicker) {
+        PaymentMethodPickerSheet(
+            methods = plansState.methods,
+            price = plansState.pendingAmount,
+            country = plansState.userCountry,
+            onSelect = { viewModel.payWith(it) },
+            onDismiss = { viewModel.dismissMethodPicker() }
+        )
+    }
+
     LaunchedEffect(plansState.purchaseError) {
         plansState.purchaseError?.let {
             android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show()
@@ -186,6 +229,13 @@ fun DataModuleScreen(
         VtuProcessingOverlay(tr("completing_purchase"))
         return
     }
+    plansState.purchaseError?.let { error ->
+        VtuErrorOverlay(
+            message = error,
+            onDone = { viewModel.clearDelivery(); onBackToDashboard() }
+        )
+        return
+    }
     successData?.let { paid ->
         if (plansState.delivered) {
             VtuSuccessOverlay(
@@ -204,10 +254,6 @@ fun DataModuleScreen(
     }
 
     Scaffold(
-        // Hosted in MainScreen's Scaffold, which consumes the status-bar inset for non-tab
-        // screens — so windowInsets-based padding here resolves to 0. Read the RAW status-bar
-        // height (asPaddingValues bypasses inset consumption) and pad it ourselves, else the
-        // bar draws under the status bar and the title/back arrow get cut off.
         modifier = Modifier.padding(WindowInsets.statusBars.asPaddingValues()),
         topBar = {
             TopAppBar(
@@ -270,7 +316,6 @@ fun DataModuleScreen(
                                 text = {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         NetworkBadgeSmall(net)
-                                        Text(net.name, color = Color.White, fontSize = 14.sp)
                                     }
                                 },
                                 onClick = {
@@ -321,7 +366,7 @@ fun DataModuleScreen(
                     }
                 }
                 else -> {
-                    val allPlans = plansState.groups.flatMap { it.plans }.sortedBy { it.amount }
+                    val allPlans = plansState.plans
                     if (allPlans.isEmpty()) {
                         Text(
                             if (selectedNetworkId.isEmpty()) "Select a network" else "No plans available",

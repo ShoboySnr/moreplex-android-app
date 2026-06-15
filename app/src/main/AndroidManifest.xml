@@ -38,7 +38,17 @@
             android:exported="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
             android:theme="@style/Theme.MoreplexPlus"
-            android:windowBackground="@color/black" />
+            android:windowBackground="@color/black">
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="moreplex.tv"
+                    android:pathPrefix="/verify-email" />
+            </intent-filter>
+        </activity>
 
         <!-- Airtime/Data payment webview (MoreplexPay) -->
         <activity

@@ -27,6 +27,10 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.ui.text.style.TextOverflow
 import com.moreplex.moreplexplus.core.i18n.tr
 import com.moreplex.moreplexplus.presentation.payment.OPayPaymentActivity
+import com.moreplex.moreplexplus.presentation.payment.PaymentMethodPickerSheet
+import com.moreplex.moreplexplus.presentation.payment.PaymentWebViewActivity
+import com.moreplex.moreplexplus.presentation.components.VtuProcessingOverlay
+import com.moreplex.moreplexplus.presentation.components.VtuErrorOverlay
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -65,10 +69,8 @@ fun ElectricityModuleScreen(
         viewModel.clearOPayLaunchParams()
         if (result.resultCode == Activity.RESULT_OK) {
             val rid = uiState.requestId
-            scope.launch {
-                token = rid?.let { viewModel.fetchToken(it) }
-                android.widget.Toast.makeText(context, "Electricity purchase successful", android.widget.Toast.LENGTH_LONG).show()
-                meterNo = ""; amount = ""
+            if (rid != null) {
+                viewModel.verifyAndDeliver()
             }
         }
     }
@@ -87,10 +89,65 @@ fun ElectricityModuleScreen(
         oPayLauncher.launch(intent)
     }
 
+    // Crypto (NOWPayments) WebView launcher — polls verify, delivers on settlement.
+    val cryptoLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        viewModel.clearCryptoInvoiceUrl()
+        if (result.resultCode == PaymentWebViewActivity.RESULT_SUCCESS) {
+            viewModel.verifyAndDeliver()
+        }
+    }
+
+    LaunchedEffect(uiState.cryptoInvoiceUrl) {
+        val url = uiState.cryptoInvoiceUrl ?: return@LaunchedEffect
+        val intent = Intent(context, PaymentWebViewActivity::class.java).apply {
+            putExtra(PaymentWebViewActivity.EXTRA_PAYMENT_URL, url)
+            putExtra(PaymentWebViewActivity.EXTRA_TITLE, title)
+            putExtra(PaymentWebViewActivity.EXTRA_REQUEST_ID, uiState.requestId)
+            putExtra(PaymentWebViewActivity.EXTRA_VERIFY_TYPE, "bill")
+        }
+        cryptoLauncher.launch(intent)
+    }
+
+    if (uiState.showMethodPicker) {
+        PaymentMethodPickerSheet(
+            methods = uiState.methods,
+            price = uiState.pendingAmount,
+            country = uiState.userCountry,
+            onSelect = { viewModel.payWith(it) },
+            onDismiss = { viewModel.dismissMethodPicker() }
+        )
+    }
+
     LaunchedEffect(uiState.purchaseError) {
         uiState.purchaseError?.let {
             android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show()
             viewModel.clearPurchaseError()
+        }
+    }
+
+    // After payment: confirm delivery (poll verify), then show the token.
+    if (uiState.isDelivering) {
+        VtuProcessingOverlay(tr("completing_purchase"))
+        return
+    }
+    uiState.deliveryError?.let { error ->
+        VtuErrorOverlay(
+            message = error,
+            onDone = { viewModel.clearDelivery(); onBackToDashboard() }
+        )
+        return
+    }
+    LaunchedEffect(uiState.delivered) {
+        if (uiState.delivered && uiState.requestId != null) {
+            val rid = uiState.requestId
+            scope.launch {
+                token = rid?.let { viewModel.fetchToken(it) }
+                if (token != null) {
+                    meterNo = ""; amount = ""
+                }
+            }
         }
     }
 

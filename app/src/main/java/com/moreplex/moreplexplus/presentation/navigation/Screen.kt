@@ -10,6 +10,9 @@ sealed class Screen(val route: String) {
         fun createRoute(email: String = "") =
             "verify_email?email=${java.net.URLEncoder.encode(email, "UTF-8")}"
     }
+    object EmailVerified : Screen("email_verified/{userId}/{key}") {
+        fun createRoute(userId: Int, key: String) = "email_verified/$userId/$key"
+    }
     object Modules : Screen("modules")
     object Airtime : Screen("airtime")
     object Data : Screen("data")

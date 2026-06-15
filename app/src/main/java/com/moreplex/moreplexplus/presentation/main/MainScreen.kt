@@ -28,6 +28,7 @@ import com.moreplex.moreplexplus.presentation.dashboard.DashboardScreen
 import com.moreplex.moreplexplus.presentation.dashboard.ModuleType
 import com.moreplex.moreplexplus.presentation.airtime.AirtimeModuleScreen
 import com.moreplex.moreplexplus.presentation.data.DataModuleScreen
+import com.moreplex.moreplexplus.presentation.learn.LearnScreen
 import com.moreplex.moreplexplus.presentation.electricity.ElectricityModuleScreen
 import com.moreplex.moreplexplus.presentation.profile.MyProfileScreen
 import com.moreplex.moreplexplus.presentation.more.SubscriptionsScreen
@@ -55,7 +56,8 @@ fun MainScreen(
     onNavigateToPlayer: (String) -> Unit = {},
     onMovieDetailClick: (String) -> Unit = {},
     onNavigateToNotifications: () -> Unit = {},
-    onNavigateToLiveTVPlayer: (String) -> Unit = {}
+    onNavigateToLiveTVPlayer: (String) -> Unit = {},
+    onNavigateToSelectPlan: () -> Unit = {}
 ) {
     val mainNavController = rememberNavController()
     val navItems = listOf(
@@ -119,7 +121,8 @@ fun MainScreen(
             onNavigateToPlayer = onNavigateToPlayer,
             onMovieDetailClick = onMovieDetailClick,
             onNavigateToNotifications = onNavigateToNotifications,
-            onNavigateToLiveTVPlayer = onNavigateToLiveTVPlayer
+            onNavigateToLiveTVPlayer = onNavigateToLiveTVPlayer,
+            onNavigateToSelectPlan = onNavigateToSelectPlan
         )
     }
 }
@@ -192,7 +195,8 @@ fun MainNavHost(
     onNavigateToPlayer: (String) -> Unit = {},
     onMovieDetailClick: (String) -> Unit = {},
     onNavigateToNotifications: () -> Unit = {},
-    onNavigateToLiveTVPlayer: (String) -> Unit = {}
+    onNavigateToLiveTVPlayer: (String) -> Unit = {},
+    onNavigateToSelectPlan: () -> Unit = {}
 ) {
     NavHost(
         navController = navController,
@@ -201,19 +205,31 @@ fun MainNavHost(
     ) {
         composable(MainNavItem.Home.route) {
             // Dashboard Screen (Home)
+            val preferencesManager: com.moreplex.moreplexplus.data.local.preferences.PreferencesManager = androidx.hilt.navigation.compose.hiltViewModel<com.moreplex.moreplexplus.presentation.main.MainViewModel>().preferencesManager
+            val isSubscribed by preferencesManager.userSubscribed.collectAsState(initial = false)
+            
             DashboardScreen(
                 onMovieClick = onMovieDetailClick,
                 onContinueWatchingClick = { slug, watchedDuration ->
                     // Navigate directly to player with resume position
                     onNavigateToPlayer(slug)
                 },
+                onTransactionHistoryClick = {
+                    navController.navigate("transaction_history")
+                },
                 onModuleClick = { moduleType ->
+                    // Subscriber-only content modules redirect non-subscribers to the plan screen.
+                    val subscriberOnlyModules = setOf(ModuleType.MOVIES, ModuleType.OFFLINE_MOVIES, ModuleType.LIVE_TV, ModuleType.LEARN)
+                    if (subscriberOnlyModules.contains(moduleType) && !isSubscribed) {
+                        onNavigateToSelectPlan()
+                        return@DashboardScreen
+                    }
+                    
                     when (moduleType) {
-                        // Profile is already chosen before the dashboard, so go straight in.
                         ModuleType.MOVIES -> navController.navigate("ott_home")
-                        // Offline Movies lives in the root nav graph (folder picker → local playback).
                         ModuleType.OFFLINE_MOVIES -> onNavigateToMenuItem("offline_movies")
                         ModuleType.LIVE_TV -> navController.navigate("live_tv")
+                        ModuleType.LEARN -> navController.navigate("learn")
                         ModuleType.AIRTIME -> navController.navigate("airtime_module/none")
                         ModuleType.DATA -> navController.navigate("data_module/none")
                         ModuleType.ELECTRICITY -> navController.navigate("electricity_module")
@@ -232,12 +248,23 @@ fun MainNavHost(
         }
         
         composable(MainNavItem.Services.route) {
+            val preferencesManager: com.moreplex.moreplexplus.data.local.preferences.PreferencesManager = androidx.hilt.navigation.compose.hiltViewModel<com.moreplex.moreplexplus.presentation.main.MainViewModel>().preferencesManager
+            val isSubscribed by preferencesManager.userSubscribed.collectAsState(initial = false)
+            
             ServicesScreen(
                 onServiceClick = { serviceId ->
+                    // Subscriber-only content modules redirect non-subscribers to the plan screen.
+                    val subscriberOnlyServices = setOf("movies", "offline_movies", "live_tv", "learn")
+                    if (subscriberOnlyServices.contains(serviceId) && !isSubscribed) {
+                        onNavigateToSelectPlan()
+                        return@ServicesScreen
+                    }
+                    
                     when (serviceId) {
                         "movies" -> navController.navigate("ott_home")
                         "offline_movies" -> onNavigateToMenuItem("offline_movies")
                         "live_tv" -> navController.navigate("live_tv")
+                        "learn" -> navController.navigate("learn")
                         "airtime" -> navController.navigate("airtime_module/none")
                         "data" -> navController.navigate("data_module/none")
                         "electricity" -> navController.navigate("electricity_module")
@@ -293,7 +320,26 @@ fun MainNavHost(
                 }
             )
         }
-        
+
+        // Learn Module - accessed from Dashboard
+        composable("learn") {
+            LearnScreen(
+                onBack = {
+                    navController.navigate(MainNavItem.Home.route) {
+                        popUpTo(MainNavItem.Home.route) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        // Transaction History - accessed from the Dashboard header
+        composable("transaction_history") {
+            com.moreplex.moreplexplus.presentation.transactions.TransactionHistoryScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+
         // Airtime Module - accessed from Dashboard with optional pre-selected network
         composable(
             route = "airtime_module/{networkId}",
