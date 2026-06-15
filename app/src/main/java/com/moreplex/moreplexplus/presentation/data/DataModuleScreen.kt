@@ -138,7 +138,6 @@ fun DataModuleScreen(
         oPayLauncher.launch(intent)
     }
 
-    // Crypto (NOWPayments) WebView launcher — polls verify, delivers on settlement.
     val cryptoLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->

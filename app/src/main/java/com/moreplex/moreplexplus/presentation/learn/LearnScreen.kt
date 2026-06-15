@@ -27,8 +27,6 @@ fun LearnScreen(
             .fillMaxSize()
             .background(Color.Black)
     ) {
-        // Non-tab screen in MainScreen's Scaffold (which consumes the status-bar inset), so pad
-        // the raw inset ourselves — otherwise the back button + title draw under the status bar.
         Column(modifier = Modifier.fillMaxSize().padding(WindowInsets.statusBars.asPaddingValues())) {
             // Header with back button
             Row(

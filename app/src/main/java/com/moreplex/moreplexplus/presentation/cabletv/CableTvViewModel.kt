@@ -139,7 +139,6 @@ class CableTvViewModel @Inject constructor(
 
     fun dismissMethodPicker() { _uiState.update { it.copy(showMethodPicker = false) } }
 
-    /** Route the chosen payment method (the transaction is already created). */
     fun payWith(method: PaymentMethod) {
         _uiState.update { it.copy(showMethodPicker = false) }
         when (method) {

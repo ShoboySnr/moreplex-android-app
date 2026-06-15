@@ -313,11 +313,10 @@ fun SelectPlanScreen(
         }
     }
 
-    // Payment-method picker
     if (uiState.showMethodPicker) {
         PaymentMethodPickerSheet(
             methods = uiState.methods,
-            price = uiState.selectedPackage?.price?.toDoubleOrNull() ?: 0.0,
+            price = uiState.selectedPackage?.price ?: 0.0,
             country = uiState.userCountry,
             onSelect = { method -> viewModel.payWith(method, onPlanSelected) },
             onDismiss = { viewModel.dismissMethodPicker() }

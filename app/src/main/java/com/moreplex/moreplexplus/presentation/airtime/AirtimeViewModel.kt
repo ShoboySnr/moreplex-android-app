@@ -28,7 +28,6 @@ data class AirtimeUiState(
     val delivered: Boolean = false,
     val deliveryPending: Boolean = false,
     val deliveryError: String? = null,
-    // Payment-method picker + crypto WebView
     val showMethodPicker: Boolean = false,
     val methods: List<PaymentMethod> = PaymentMethods.vtu,
     val cryptoInvoiceUrl: String? = null,
@@ -103,7 +102,6 @@ class AirtimeViewModel @Inject constructor(
         _uiState.update { it.copy(showMethodPicker = false) }
     }
 
-    /** Route the chosen payment method (the transaction is already created). */
     fun payWith(method: PaymentMethod) {
         _uiState.update { it.copy(showMethodPicker = false) }
         when (method) {

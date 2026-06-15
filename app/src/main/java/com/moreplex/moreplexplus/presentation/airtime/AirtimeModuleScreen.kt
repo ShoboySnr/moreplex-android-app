@@ -174,7 +174,6 @@ fun AirtimeModuleScreen(
         oPayLauncher.launch(intent)
     }
 
-    // Crypto (NOWPayments) WebView launcher — polls the verify endpoint, delivers on settlement.
     val cryptoLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->

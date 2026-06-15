@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus
 
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.compose.ui.unit.dp
@@ -12,6 +13,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.core.view.WindowCompat
@@ -53,7 +57,7 @@ class MainActivity : ComponentActivity() {
         }
         
         setContent {
-            val deepLinkData = remember { handleDeepLink(intent) }
+            var deepLinkData by remember { mutableStateOf(handleDeepLink(intent)) }
             
 
             MoreplexPlusTheme {
@@ -117,10 +121,14 @@ class MainActivity : ComponentActivity() {
                             
                             // Handle deep link navigation
                             LaunchedEffect(deepLinkData) {
-                                deepLinkData?.let { data ->
-                                    navController.navigate(
-                                        Screen.EmailVerified.createRoute(data.userId, data.key)
-                                    )
+                                deepLinkData?.let { (userId: String, key: String) ->
+                                    // Convert userId from String to Int for navigation
+                                    userId.toIntOrNull()?.let { userIdInt ->
+                                        navController.navigate(
+                                            Screen.EmailVerified.createRoute(userIdInt, key)
+                                        )
+                                    }
+                                    deepLinkData = null // Clear after navigation
                                 }
                             }
                             
@@ -152,12 +160,10 @@ class MainActivity : ComponentActivity() {
         }
     }
     
-    override fun onNewIntent(intent: Intent?) {
+    override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        intent?.let {
-            setIntent(it)
-            handleDeepLink(it)
-        }
+        setIntent(intent)
+        // Deep link will be handled in setContent composition
     }
     
     private fun handleDeepLink(intent: Intent?): DeepLinkData? {

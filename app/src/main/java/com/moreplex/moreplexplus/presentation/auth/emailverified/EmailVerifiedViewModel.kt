@@ -2,7 +2,7 @@ package com.moreplex.moreplexplus.presentation.auth.emailverified
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.moreplex.moreplexplus.data.repository.AuthRepository
+import com.moreplex.moreplexplus.domain.repository.AuthRepository
 import com.moreplex.moreplexplus.core.util.Resource
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,22 +30,27 @@ class EmailVerifiedViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
             
-            when (val result = authRepository.checkEmailVerification(userId, verificationKey)) {
-                is Resource.Success -> {
-                    val hasSubscription = result.data?.hasActiveSubscription ?: false
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        isSuccess = true,
-                        hasActiveSubscription = hasSubscription,
-                        error = null
-                    )
-                }
-                is Resource.Error -> {
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        isSuccess = false,
-                        error = result.message ?: "Verification failed"
-                    )
+            authRepository.checkEmailVerification(userId, verificationKey).collect { result ->
+                when (result) {
+                    is Resource.Success -> {
+                        val hasSubscription = result.data?.hasActiveSubscription ?: false
+                        _uiState.value = _uiState.value.copy(
+                            isLoading = false,
+                            isSuccess = true,
+                            hasActiveSubscription = hasSubscription,
+                            error = null
+                        )
+                    }
+                    is Resource.Error -> {
+                        _uiState.value = _uiState.value.copy(
+                            isLoading = false,
+                            isSuccess = false,
+                            error = result.message ?: "Verification failed"
+                        )
+                    }
+                    is Resource.Loading -> {
+                        _uiState.value = _uiState.value.copy(isLoading = true, error = null)
+                    }
                 }
             }
         }
