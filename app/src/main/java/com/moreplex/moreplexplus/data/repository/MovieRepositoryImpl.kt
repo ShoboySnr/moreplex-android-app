@@ -292,12 +292,12 @@ class MovieRepositoryImpl @Inject constructor(
         }
     }
     
-    override suspend fun getCategoryMovies(slug: String, page: Int): Flow<Resource<PaginatedMovies>> = flow {
+    override suspend fun getCategoryMovies(slug: String, page: Int, perPage: Int?): Flow<Resource<PaginatedMovies>> = flow {
         emit(Resource.Loading())
-        
+
         try {
             val locale = preferencesManager.locale.first()
-            val response = api.getCategoryMovies(slug, locale, page)
+            val response = api.getCategoryMovies(slug, locale, page, perPage)
             
             
             if (response.isSuccessful && response.body() != null) {

@@ -28,8 +28,8 @@ interface AuthRepository {
         passwordConfirmation: String
     ): Flow<Resource<String>>
     
-    suspend fun verifyEmail(email: String, token: String): Flow<Resource<User>>
-    
+    suspend fun sendVerificationLink(email: String): Flow<Resource<Unit>>
+
     suspend fun checkEmailVerification(id: Int, key: String): Flow<Resource<User>>
     
     suspend fun getCurrentUser(): Flow<Resource<User>>

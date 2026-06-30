@@ -19,6 +19,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.CheckCircle
@@ -38,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import com.moreplex.moreplexplus.R
 import com.moreplex.moreplexplus.core.i18n.tr
 import com.moreplex.moreplexplus.presentation.payment.OPayPaymentActivity
+import com.moreplex.moreplexplus.presentation.payment.MobileMoneyModal
 import com.moreplex.moreplexplus.presentation.payment.PaymentMethodPickerSheet
 import com.moreplex.moreplexplus.presentation.payment.PaymentWebViewActivity
 import com.moreplex.moreplexplus.presentation.components.VtuSuccessOverlay
@@ -83,6 +85,7 @@ private val DATA_NETWORKS = listOf(
 fun DataModuleScreen(
     preSelectedNetworkId: String? = null,
     onBackToDashboard: () -> Unit = {},
+    onViewHistory: () -> Unit = {},
     viewModel: DataViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
@@ -177,8 +180,21 @@ fun DataModuleScreen(
         )
     }
 
-    LaunchedEffect(plansState.purchaseError) {
-        plansState.purchaseError?.let {
+    if (plansState.showMobileMoneyModal) {
+        MobileMoneyModal(
+            title = tr("data"),
+            subtitle = "₦${String.format("%.2f", plansState.pendingAmount)}",
+            providers = plansState.mobileMoneyProviders,
+            status = plansState.mobileMoneyStatus,
+            message = plansState.mobileMoneyMessage,
+            onSubmit = { phone, provider -> viewModel.submitMobileMoney(phone, provider) },
+            onDismiss = { viewModel.dismissMobileMoney() }
+        )
+    }
+
+    val purchaseErrorMsg = plansState.purchaseError?.let { tr(it) }
+    LaunchedEffect(purchaseErrorMsg) {
+        purchaseErrorMsg?.let {
             android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show()
             viewModel.clearPurchaseResult()
         }
@@ -230,13 +246,18 @@ fun DataModuleScreen(
     }
     plansState.purchaseError?.let { error ->
         VtuErrorOverlay(
-            message = error,
+            message = tr(error),
             onDone = { viewModel.clearDelivery(); onBackToDashboard() }
         )
         return
     }
+    plansState.detailTransaction?.let { tx ->
+        com.moreplex.moreplexplus.presentation.transactions.TransactionDetailSheet(tx) {
+            successData = null; viewModel.clearDelivery(); onBackToDashboard()
+        }
+    }
     successData?.let { paid ->
-        if (plansState.delivered) {
+        if (plansState.delivered && plansState.detailTransaction == null) {
             VtuSuccessOverlay(
                 amount = "₦${paid.amount}",
                 details = listOf(
@@ -260,6 +281,11 @@ fun DataModuleScreen(
                 navigationIcon = {
                     IconButton(onClick = onBackToDashboard) {
                         Icon(Icons.Default.ArrowBack, tr("back"), tint = Color.White)
+                    }
+                },
+                actions = {
+                    TextButton(onClick = onViewHistory) {
+                        Text(tr("history"), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(

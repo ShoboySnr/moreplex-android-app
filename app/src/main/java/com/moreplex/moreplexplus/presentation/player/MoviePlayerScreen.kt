@@ -1,5 +1,7 @@
 package com.moreplex.moreplexplus.presentation.player
 
+import com.moreplex.moreplexplus.core.i18n.tr
+
 import android.app.Activity
 import android.content.pm.ActivityInfo
 import android.view.ViewGroup
@@ -465,7 +467,7 @@ fun ErrorPlayer(
                     contentColor = Color.White
                 )
             ) {
-                Text("Retry", color = androidx.compose.ui.graphics.Color.White)
+                Text(tr("retry"), color = androidx.compose.ui.graphics.Color.White)
             }
         }
     }

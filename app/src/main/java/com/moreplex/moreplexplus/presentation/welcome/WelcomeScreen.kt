@@ -57,7 +57,7 @@ fun WelcomeScreen(
             verticalArrangement = Arrangement.Center
         ) {
             Image(
-                painter = painterResource(id = com.moreplex.moreplexplus.R.drawable.moreplexplus_logo),
+                painter = painterResource(id = com.moreplex.moreplexplus.R.drawable.moreplex_logo),
                 contentDescription = "Moreplex+ Logo",
                 modifier = Modifier
                     .height(60.dp)
@@ -179,7 +179,7 @@ private fun WelcomeLanguageSelector(
                 )
                 Icon(
                     imageVector = Icons.Default.ArrowDropDown,
-                    contentDescription = "Select Language",
+                    contentDescription = tr("select_language"),
                     tint = Color.White
                 )
             }

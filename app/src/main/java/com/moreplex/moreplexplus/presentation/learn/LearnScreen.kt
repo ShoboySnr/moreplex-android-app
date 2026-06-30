@@ -18,53 +18,45 @@ import androidx.compose.ui.unit.sp
 import com.moreplex.moreplexplus.R
 import com.moreplex.moreplexplus.core.i18n.tr
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LearnScreen(
     onBack: () -> Unit = {}
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black)
-    ) {
-        Column(modifier = Modifier.fillMaxSize().padding(WindowInsets.statusBars.asPaddingValues())) {
-            // Header with back button
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color.Black)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = Icons.Default.ArrowBack,
-                        contentDescription = "Back",
-                        tint = Color.White
-                    )
-                }
-                Text(
-                    text = tr("learn"),
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
-            }
-
-            // Coming Soon Content
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(16.dp),
-                contentAlignment = Alignment.Center
-            ) {
+    Scaffold(
+        modifier = Modifier.padding(WindowInsets.statusBars.asPaddingValues()),
+        topBar = {
+            TopAppBar(
+                title = { Text(tr("learn"), fontSize = 18.sp, fontWeight = FontWeight.Bold) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.Default.ArrowBack, null, tint = Color.White)
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Black,
+                    titleContentColor = Color.White
+                ),
+                windowInsets = WindowInsets(0, 0, 0, 0)
+            )
+        },
+        containerColor = Color.Black,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
+    ) { paddingValues ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .padding(16.dp),
+            contentAlignment = Alignment.Center
+        ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(24.dp)
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.icon_learn),
-                        contentDescription = "Learn",
+                        contentDescription = tr("learn"),
                         modifier = Modifier.size(120.dp)
                     )
                     
@@ -83,7 +75,6 @@ fun LearnScreen(
                         modifier = Modifier.padding(horizontal = 40.dp)
                     )
                 }
-            }
         }
     }
 }

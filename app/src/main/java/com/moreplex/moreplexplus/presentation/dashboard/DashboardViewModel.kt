@@ -21,8 +21,8 @@ data class DashboardUiState(
     val isLoadingComingSoon: Boolean = false,
     val isLoading: Boolean = false,
     val error: String? = null,
-    // VTU modules (airtime/data/electricity/TV) are only offered to Nigeria users.
-    val isNigeria: Boolean = false
+    val isNigeria: Boolean = false,
+    val userCountry: String = ""
 )
 
 @HiltViewModel
@@ -37,8 +37,16 @@ class DashboardViewModel @Inject constructor(
 
     init {
         loadUserData()
-        loadContinueWatching()
-        loadComingSoon()
+        observeLocaleAndLoad()
+    }
+
+    private fun observeLocaleAndLoad() {
+        viewModelScope.launch {
+            preferencesManager.locale.distinctUntilChanged().collect {
+                loadContinueWatching()
+                loadComingSoon()
+            }
+        }
     }
 
     private fun loadUserData() {
@@ -48,14 +56,14 @@ class DashboardViewModel @Inject constructor(
                 preferencesManager.profileName,
                 preferencesManager.userCountry
             ) { firstName, profileName, country ->
-                // Prefer the profile chosen on the Browse Profiles screen.
                 val name = profileName?.takeIf { it.isNotBlank() }
                     ?: firstName?.takeIf { it.isNotBlank() }
                     ?: ""
-                val ng = country?.trim()?.lowercase()
-                name to (ng == "nigeria" || ng == "ng")
-            }.collect { (name, isNigeria) ->
-                _uiState.update { it.copy(userName = name, isNigeria = isNigeria) }
+                val userCountry = country ?: ""
+                val ng = userCountry.trim().lowercase()
+                Triple(name, ng == "nigeria" || ng == "ng", userCountry)
+            }.collect { (name, isNigeria, userCountry) ->
+                _uiState.update { it.copy(userName = name, isNigeria = isNigeria, userCountry = userCountry) }
             }
         }
     }

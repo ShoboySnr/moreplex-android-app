@@ -39,7 +39,7 @@ fun PersonalInformationScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = if (selectedProfile != null) "Edit Profile" else "Personal Information",
+                        text = if (selectedProfile != null) tr("edit_profile") else tr("personal_information"),
                         color = Color.White,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
@@ -55,7 +55,7 @@ fun PersonalInformationScreen(
                     }) {
                         Icon(
                             imageVector = Icons.Default.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = tr("back"),
                             tint = Color.White
                         )
                     }
@@ -208,14 +208,14 @@ private fun PersonalInfoAccessCard(
         Column(modifier = Modifier.padding(14.dp)) {
             if (requestSent) {
                 Text(
-                    text = "Check your email",
+                    text = tr("check_your_email"),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "We have sent you an email with a copy of your information.",
+                    text = tr("info_email_sent"),
                     fontSize = 12.sp,
                     color = Color.Gray,
                     lineHeight = 16.sp
@@ -230,14 +230,14 @@ private fun PersonalInfoAccessCard(
                 }
             } else {
                 Text(
-                    text = "Request a copy of your information",
+                    text = tr("request_info_copy"),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "The download will include a copy of your viewing activity on Moreplex.",
+                    text = tr("data_export_notice"),
                     fontSize = 12.sp,
                     color = Color.Gray,
                     lineHeight = 16.sp
@@ -320,7 +320,7 @@ private fun ProfileCard(
                 )
                 if (isActive) {
                     Text(
-                        text = "Current Profile",
+                        text = tr("current_profile"),
                         fontSize = 11.sp,
                         color = Color(0xFFE50914)
                     )
@@ -372,7 +372,7 @@ private fun ProfileEditForm(
         }
 
         Text(
-            text = "Change Picture",
+            text = tr("change_picture"),
             fontSize = 13.sp,
             color = Color(0xFFE50914),
             modifier = Modifier
@@ -411,7 +411,7 @@ private fun ProfileEditForm(
             shape = RoundedCornerShape(8.dp)
         ) {
             Text(
-                text = "Save Changes",
+                text = tr("save_changes"),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold
             )

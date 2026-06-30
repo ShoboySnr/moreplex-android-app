@@ -230,6 +230,7 @@ class SelectPlanViewModel @Inject constructor(
             PaymentMethod.CRYPTO -> payCrypto(package_, onPaymentUrlReady)
             PaymentMethod.CARD -> payCard(package_, onPaymentUrlReady)
             PaymentMethod.WALLET -> { /* Wallet is "coming soon" — disabled in the picker. */ }
+            PaymentMethod.VOUCHER -> { /* TODO: voucher redemption flow. */ }
         }
     }
 
@@ -428,19 +429,23 @@ class SelectPlanViewModel @Inject constructor(
         }
     }
 
-    // Poll verify-payment up to 8 times at 5s intervals (matches the frontend's smart polling).
+    // Poll verify-payment up to 24 times at 5s intervals (120s total) to allow webhook time to land
     private suspend fun pollPawaPayStatus(depositId: String, onSuccess: () -> Unit) {
         var checkCount = 0
-        while (checkCount < 8) {
+        while (checkCount < 24) {
             delay(5000)
             checkCount++
             try {
                 val response = apiService.verifyPayment(depositId, "en")
                 if (response.isSuccessful && response.body()?.status == true) {
-                    preferencesManager.clearPaymentReference()
-                    _uiState.value = _uiState.value.copy(pawaPayStatus = PawaPayStatus.SUCCESS)
-                    onSuccess()
-                    return
+                    val paymentData = response.body()?.data
+                    val isPaid = paymentData?.status?.equals("Paid", ignoreCase = true) == true
+                    if (isPaid) {
+                        preferencesManager.clearPaymentReference()
+                        _uiState.value = _uiState.value.copy(pawaPayStatus = PawaPayStatus.SUCCESS)
+                        onSuccess()
+                        return
+                    }
                 }
                 if (response.code() == 400) {
                     _uiState.value = _uiState.value.copy(
@@ -454,7 +459,7 @@ class SelectPlanViewModel @Inject constructor(
         // Timeout — subscription will activate once the provider confirms
         _uiState.value = _uiState.value.copy(
             pawaPayStatus = PawaPayStatus.TIMEOUT,
-            pawaPayMessage = "Payment is taking longer than expected. Your subscription will be activated once we receive confirmation."
+            pawaPayMessage = "Payment is taking longer than expected. Your subscription will be activated once we receive confirmation. You can close this and check back later."
         )
     }
 }

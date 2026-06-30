@@ -1,5 +1,7 @@
 package com.moreplex.moreplexplus.presentation.auth.emailverified
 
+import com.moreplex.moreplexplus.core.i18n.tr
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -76,7 +78,7 @@ fun EmailVerifiedScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "Email Verification",
+                        text = tr("email_verification"),
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
@@ -94,7 +96,7 @@ fun EmailVerifiedScreen(
                                 ThreeDotsLoader()
                                 Spacer(modifier = Modifier.height(16.dp))
                                 Text(
-                                    text = "Verifying your email...",
+                                    text = tr("verifying_email"),
                                     fontSize = 16.sp,
                                     color = Color.White.copy(alpha = 0.7f),
                                     textAlign = TextAlign.Center
@@ -108,13 +110,13 @@ fun EmailVerifiedScreen(
                             ) {
                                 Icon(
                                     painter = painterResource(id = R.drawable.ic_check_circle),
-                                    contentDescription = "Success",
+                                    contentDescription = tr("success"),
                                     tint = Color(0xFF4CAF50),
                                     modifier = Modifier.size(64.dp)
                                 )
                                 Spacer(modifier = Modifier.height(16.dp))
                                 Text(
-                                    text = "Email Verified Successfully!",
+                                    text = tr("email_verified_success"),
                                     fontSize = 20.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White,
@@ -122,7 +124,7 @@ fun EmailVerifiedScreen(
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    text = "Your email has been verified. Redirecting...",
+                                    text = tr("email_verified_redirecting"),
                                     fontSize = 14.sp,
                                     color = Color.White.copy(alpha = 0.7f),
                                     textAlign = TextAlign.Center
@@ -136,13 +138,13 @@ fun EmailVerifiedScreen(
                             ) {
                                 Icon(
                                     painter = painterResource(id = R.drawable.ic_error),
-                                    contentDescription = "Error",
+                                    contentDescription = tr("error"),
                                     tint = Color(0xFFE53935),
                                     modifier = Modifier.size(64.dp)
                                 )
                                 Spacer(modifier = Modifier.height(16.dp))
                                 Text(
-                                    text = "Verification Failed",
+                                    text = tr("verification_failed"),
                                     fontSize = 20.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White,
@@ -150,7 +152,7 @@ fun EmailVerifiedScreen(
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    text = uiState.error ?: "Unknown error occurred",
+                                    text = uiState.error?.let { tr(it) } ?: tr("unknown_error"),
                                     fontSize = 14.sp,
                                     color = Color.White.copy(alpha = 0.7f),
                                     textAlign = TextAlign.Center
@@ -167,7 +169,7 @@ fun EmailVerifiedScreen(
                                     shape = RoundedCornerShape(4.dp)
                                 ) {
                                     Text(
-                                        text = "Go Back",
+                                        text = tr("go_back"),
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )

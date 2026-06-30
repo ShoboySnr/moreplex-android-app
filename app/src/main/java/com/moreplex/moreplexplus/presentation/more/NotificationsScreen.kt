@@ -65,7 +65,7 @@ fun NotificationsScreen(
         ) {
             item {
                 Text(
-                    text = "Notification Channels",
+                    text = tr("notification_channels"),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White
@@ -95,7 +95,7 @@ fun NotificationsScreen(
             item {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Notification Types",
+                    text = tr("notification_types"),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White
@@ -149,7 +149,7 @@ fun NotificationsScreen(
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Text(
-                        text = "Save Preferences",
+                        text = tr("save_preferences"),
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold
                     )

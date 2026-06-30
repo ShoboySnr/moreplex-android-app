@@ -1,5 +1,7 @@
 package com.moreplex.moreplexplus.presentation.components
 
+import com.moreplex.moreplexplus.core.i18n.tr
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -87,7 +89,7 @@ fun AppHeader(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Image(
-            painter = painterResource(id = R.drawable.moreplexplus_logo),
+            painter = painterResource(id = R.drawable.moreplex_logo),
             contentDescription = "Moreplex App",
             modifier = Modifier
                 .height(40.dp)
@@ -167,7 +169,7 @@ fun AppHeader(
             ) {
                 Icon(
                     imageVector = Icons.Default.Notifications,
-                    contentDescription = "Notifications",
+                    contentDescription = tr("notifications"),
                     tint = Color.White,
                     modifier = Modifier.size(22.dp)
                 )
@@ -205,7 +207,7 @@ fun AppHeader(
                     if (!profilePicture.isNullOrBlank()) {
                         Image(
                             painter = rememberAsyncImagePainter(profilePicture),
-                            contentDescription = "Profile",
+                            contentDescription = tr("profile"),
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize().clip(CircleShape)
                         )

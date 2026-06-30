@@ -37,6 +37,7 @@ import com.moreplex.moreplexplus.core.i18n.tr
 fun LoginScreenNew(
     viewModel: LoginViewModel = hiltViewModel(),
     onLoginSuccess: () -> Unit,
+    onNeedsEmailVerification: (String) -> Unit = {},
     onNavigateToRegister: () -> Unit,
     onNavigateToForgotPassword: () -> Unit,
     onNavigateBack: () -> Unit
@@ -53,7 +54,12 @@ fun LoginScreenNew(
     // Handle login success
     LaunchedEffect(state.isSuccess) {
         if (state.isSuccess) {
-            onLoginSuccess()
+            // Gate authenticated areas behind email verification.
+            if (state.user?.emailVerifiedAt.isNullOrEmpty()) {
+                onNeedsEmailVerification(state.user?.email ?: email)
+            } else {
+                onLoginSuccess()
+            }
         }
     }
     
@@ -130,13 +136,13 @@ fun LoginScreenNew(
                 .fillMaxSize()
                 .padding(paddingValues)
                 .verticalScroll(scrollState)
-                .padding(horizontal = 24.dp),
+                .padding(horizontal = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             // Logo
             Image(
-                painter = painterResource(id = com.moreplex.moreplexplus.R.drawable.moreplexplus_logo),
+                painter = painterResource(id = com.moreplex.moreplexplus.R.drawable.moreplex_logo),
                 contentDescription = "Moreplex+ Logo",
                 modifier = Modifier
                     .height(50.dp)

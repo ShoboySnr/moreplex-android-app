@@ -36,7 +36,7 @@ fun ContinueWatchingSection(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 16.dp)
+            .padding(vertical = 8.dp)
     ) {
         // Section Title
         Text(

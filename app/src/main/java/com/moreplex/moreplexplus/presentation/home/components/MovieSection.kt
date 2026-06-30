@@ -145,6 +145,7 @@ fun CategoryGridSection(
     movies: List<Movie>,
     onMovieClick: (Movie) -> Unit = {},
     onSeeMoreClick: () -> Unit = {},
+    showSeeMore: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     if (movies.isEmpty()) return
@@ -171,12 +172,14 @@ fun CategoryGridSection(
                 color = Color.White
             )
 
-            TextButton(onClick = onSeeMoreClick) {
-                Text(
-                    text = tr("see_more"),
-                    fontSize = 14.sp,
-                    color = Color.White
-                )
+            if (showSeeMore) {
+                TextButton(onClick = onSeeMoreClick) {
+                    Text(
+                        text = tr("see_more"),
+                        fontSize = 14.sp,
+                        color = Color.White
+                    )
+                }
             }
         }
 

@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Contacts
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -35,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import com.moreplex.moreplexplus.R
 import com.moreplex.moreplexplus.core.i18n.tr
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.moreplex.moreplexplus.presentation.payment.MobileMoneyModal
 import com.moreplex.moreplexplus.presentation.payment.OPayPaymentActivity
 import com.moreplex.moreplexplus.presentation.payment.PaymentMethodPickerSheet
 import com.moreplex.moreplexplus.presentation.payment.PaymentWebViewActivity
@@ -85,6 +87,7 @@ private data class AirtimePaid(val amount: Int, val phone: String, val network: 
 fun AirtimeModuleScreen(
     preSelectedNetworkId: String? = null,
     onBackToDashboard: () -> Unit = {},
+    onViewHistory: () -> Unit = {},
     viewModel: AirtimeViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
@@ -208,6 +211,18 @@ fun AirtimeModuleScreen(
         )
     }
 
+    if (uiState.showMobileMoneyModal) {
+        MobileMoneyModal(
+            title = tr("airtime"),
+            subtitle = "₦${String.format("%.2f", uiState.pendingAmount)}",
+            providers = uiState.mobileMoneyProviders,
+            status = uiState.mobileMoneyStatus,
+            message = uiState.mobileMoneyMessage,
+            onSubmit = { phone, provider -> viewModel.submitMobileMoney(phone, provider) },
+            onDismiss = { viewModel.dismissMobileMoney() }
+        )
+    }
+
     // Handle purchase button click
     fun handlePurchase() {
         val amount = selectedAmount ?: customAmount.toIntOrNull() ?: 0
@@ -221,13 +236,19 @@ fun AirtimeModuleScreen(
     }
     uiState.deliveryError?.let { error ->
         VtuErrorOverlay(
-            message = error,
+            message = tr(error),
             onDone = { viewModel.clearDelivery(); onBackToDashboard() }
         )
         return
     }
+
+    uiState.detailTransaction?.let { tx ->
+        com.moreplex.moreplexplus.presentation.transactions.TransactionDetailSheet(tx) {
+            successData = null; viewModel.clearDelivery(); onBackToDashboard()
+        }
+    }
     successData?.let { paid ->
-        if (uiState.delivered) {
+        if (uiState.delivered && uiState.detailTransaction == null) {
             VtuSuccessOverlay(
                 amount = "₦${paid.amount}",
                 details = listOf(
@@ -250,6 +271,11 @@ fun AirtimeModuleScreen(
                 navigationIcon = {
                     IconButton(onClick = onBackToDashboard) {
                         Icon(Icons.Default.ArrowBack, tr("back"), tint = Color.White)
+                    }
+                },
+                actions = {
+                    TextButton(onClick = onViewHistory) {
+                        Text(tr("history"), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -376,7 +402,6 @@ fun AirtimeModuleScreen(
 
             Spacer(Modifier.height(20.dp))
 
-            // Error message
             (uiState.error)?.let { error ->
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -384,7 +409,7 @@ fun AirtimeModuleScreen(
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Text(
-                        text = error,
+                        text = tr(error),
                         color = Color(0xFFDC2626),
                         fontSize = 13.sp,
                         modifier = Modifier.padding(12.dp)

@@ -165,7 +165,7 @@ fun VtuErrorOverlay(
             }
 
             Spacer(Modifier.height(16.dp))
-            Text(tr("delivery_failed"), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Text(tr("vtpass_failed"), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             Spacer(Modifier.height(12.dp))
             Text(message, color = Color(0xFF9CA3AF), fontSize = 14.sp, textAlign = TextAlign.Center)
 

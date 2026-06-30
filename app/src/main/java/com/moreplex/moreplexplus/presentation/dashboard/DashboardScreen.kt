@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 
-enum class ModuleType { MOVIES, OFFLINE_MOVIES, LIVE_TV, LEARN, AIRTIME, DATA, ELECTRICITY }
+enum class ModuleType { MOVIES, OFFLINE_MOVIES, LIVE_TV, LEARN, FUND_WALLET, AIRTIME, DATA, ELECTRICITY }
 
 data class ServiceModule(
     val id: String,
@@ -46,17 +46,18 @@ fun DashboardScreen(
     onContinueWatchingClick: (String, Int) -> Unit = { _, _ -> },
     onNavigateToNotifications: () -> Unit = {},
     onTransactionHistoryClick: () -> Unit = {},
+    onFundWalletClick: () -> Unit = {},
     viewModel: DashboardViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
 
-    // VTU modules (airtime/data/electricity/TV) are only shown to Nigeria users.
     val modules = remember(state.isNigeria) {
         buildList {
             add(ServiceModule("movies", "movies", icon = Icons.Default.Movie, moduleType = ModuleType.MOVIES))
             add(ServiceModule("offline_movies", "offline_movies", icon = Icons.Default.FolderOpen, moduleType = ModuleType.OFFLINE_MOVIES))
             add(ServiceModule("live_tv", "live_tv", icon = Icons.Default.LiveTv, moduleType = ModuleType.LIVE_TV))
             add(ServiceModule("learn", "learn", iconDrawable = R.drawable.icon_learn, moduleType = ModuleType.LEARN))
+            add(ServiceModule("fund_wallet", "fund_wallet", icon = Icons.Default.AccountBalanceWallet, moduleType = ModuleType.FUND_WALLET))
             if (state.isNigeria) {
                 add(ServiceModule("airtime", "airtime", icon = Icons.Default.Phone, moduleType = ModuleType.AIRTIME))
                 add(ServiceModule("data", "data", icon = Icons.Default.SignalCellularAlt, moduleType = ModuleType.DATA))
@@ -83,15 +84,15 @@ fun DashboardScreen(
             ) {
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Text(
-                    text = tr("what_would_you_like_to_do"),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = Color.White,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+                WalletCard(
+                    balance = 15000.00,
+                    currency = "₦",
+                    onTransactionHistoryClick = onTransactionHistoryClick,
+                    onFundWalletClick = onFundWalletClick,
+                    modifier = Modifier.padding(horizontal = 16.dp)
                 )
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 Card(
                     modifier = Modifier
@@ -127,7 +128,7 @@ fun DashboardScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
                 if (state.isLoadingComingSoon) {
                     MovieSectionSkeleton(title = tr("coming_soon"))
@@ -166,39 +167,17 @@ fun DashboardHeader(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text = "${tr("welcome_back")}, ", fontSize = 14.sp, color = Color.Gray)
-            Text(
-                text = userName.ifBlank { tr("user") },
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-                maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-            )
-        }
-        
-        Row(
-            modifier = Modifier.clickable(onClick = onTransactionHistoryClick),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Default.Receipt,
-                contentDescription = tr("transaction_history"),
-                tint = Color(0xFFE50914),
-                modifier = Modifier.size(14.dp)
-            )
-            Text(
-                text = tr("transaction_history"),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                color = Color(0xFFE50914)
-            )
-        }
+        Text(text = "${tr("welcome_back")}, ", fontSize = 14.sp, color = Color.Gray)
+        Text(
+            text = userName.ifBlank { tr("user") },
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -252,6 +231,111 @@ fun ServiceModuleCard(
             maxLines = 2,
             lineHeight = 13.sp
         )
+    }
+}
+
+@Composable
+fun WalletCard(
+    balance: Double,
+    currency: String,
+    onTransactionHistoryClick: () -> Unit,
+    onFundWalletClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var isBalanceVisible by remember { mutableStateOf(true) }
+    
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFE50914))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Column {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = tr("available_balance"),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color.White
+                        )
+                        
+                        IconButton(
+                            onClick = { isBalanceVisible = !isBalanceVisible },
+                            modifier = Modifier.size(20.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isBalanceVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                contentDescription = if (isBalanceVisible) "Hide balance" else "Show balance",
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                    
+                    Spacer(modifier = Modifier.height(6.dp))
+                    
+                    Text(
+                        text = if (isBalanceVisible) "$currency${String.format(java.util.Locale.US, "%,.2f", balance)}" else "••••••",
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                }
+                
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.clickable(onClick = onTransactionHistoryClick),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Text(
+                            text = tr("transaction_history"),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color.White
+                        )
+                        Icon(
+                            imageVector = Icons.Default.ArrowForward,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(12.dp)
+                        )
+                    }
+                    
+                    Button(
+                        onClick = onFundWalletClick,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.White.copy(alpha = 0.2f)
+                        ),
+                        shape = RoundedCornerShape(6.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.height(28.dp)
+                    ) {
+                        Text(
+                            text = tr("add_money"),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color.White
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

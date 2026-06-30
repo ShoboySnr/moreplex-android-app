@@ -27,6 +27,7 @@ import com.moreplex.moreplexplus.domain.model.Movie
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.*
+import com.moreplex.moreplexplus.core.i18n.tr
 
 @Composable
 fun WatermarkOverlay(
@@ -34,9 +35,10 @@ fun WatermarkOverlay(
     userEmail: String? = null
 ) {
     // Anti-piracy watermark — matches the frontend: "Moreplex TV • <email≤15> • <timestamp>".
-    val watermarkText = remember(userEmail) {
+    val guestLabel = tr("guest")
+    val watermarkText = remember(userEmail, guestLabel) {
         val display = when {
-            userEmail.isNullOrBlank() -> "Guest"
+            userEmail.isNullOrBlank() -> guestLabel
             userEmail.length > 15 -> userEmail.substring(0, 15) + "..."
             else -> userEmail
         }
@@ -103,7 +105,7 @@ fun CenterPlayButton(
             ) {
                 Icon(
                     imageVector = Icons.Default.PlayArrow,
-                    contentDescription = "Play",
+                    contentDescription = tr("play"),
                     tint = Color.White,
                     modifier = Modifier.size(48.dp)
                 )
@@ -158,7 +160,7 @@ fun UpNextOverlay(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Up Next",
+                        text = tr("up_next"),
                         fontSize = 12.sp,
                         color = Color.Gray,
                         fontWeight = FontWeight.SemiBold
@@ -169,7 +171,7 @@ fun UpNextOverlay(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = "Cancel",
+                            contentDescription = tr("cancel"),
                             tint = Color.White,
                             modifier = Modifier.size(16.dp)
                         )
@@ -226,7 +228,7 @@ fun UpNextOverlay(
                         shape = RoundedCornerShape(8.dp),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
                     ) {
-                        Text("Cancel", fontSize = 13.sp)
+                        Text(tr("cancel"), fontSize = 13.sp)
                     }
                     Button(
                         onClick = onPlayNow,

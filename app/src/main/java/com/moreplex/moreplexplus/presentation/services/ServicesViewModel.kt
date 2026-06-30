@@ -15,7 +15,6 @@ class ServicesViewModel @Inject constructor(
     preferencesManager: PreferencesManager
 ) : ViewModel() {
 
-    // VTU modules (airtime/data/electricity/cable) are only offered to Nigeria users.
     val isNigeria: StateFlow<Boolean> = preferencesManager.userCountry
         .map { country ->
             val ng = country?.trim()?.lowercase()

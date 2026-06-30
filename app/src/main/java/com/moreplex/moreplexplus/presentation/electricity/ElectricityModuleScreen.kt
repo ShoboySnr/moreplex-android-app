@@ -11,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -27,6 +28,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.ui.text.style.TextOverflow
 import com.moreplex.moreplexplus.core.i18n.tr
 import com.moreplex.moreplexplus.presentation.payment.OPayPaymentActivity
+import com.moreplex.moreplexplus.presentation.payment.MobileMoneyModal
 import com.moreplex.moreplexplus.presentation.payment.PaymentMethodPickerSheet
 import com.moreplex.moreplexplus.presentation.payment.PaymentWebViewActivity
 import com.moreplex.moreplexplus.presentation.components.VtuProcessingOverlay
@@ -38,6 +40,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun ElectricityModuleScreen(
     onBackToDashboard: () -> Unit = {},
+    onViewHistory: () -> Unit = {},
     viewModel: ElectricityViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
@@ -119,8 +122,21 @@ fun ElectricityModuleScreen(
         )
     }
 
-    LaunchedEffect(uiState.purchaseError) {
-        uiState.purchaseError?.let {
+    if (uiState.showMobileMoneyModal) {
+        MobileMoneyModal(
+            title = tr("electricity"),
+            subtitle = "₦${String.format("%.2f", uiState.pendingAmount)}",
+            providers = uiState.mobileMoneyProviders,
+            status = uiState.mobileMoneyStatus,
+            message = uiState.mobileMoneyMessage,
+            onSubmit = { phone, provider -> viewModel.submitMobileMoney(phone, provider) },
+            onDismiss = { viewModel.dismissMobileMoney() }
+        )
+    }
+
+    val purchaseErrorMsg = uiState.purchaseError?.let { tr(it) }
+    LaunchedEffect(purchaseErrorMsg) {
+        purchaseErrorMsg?.let {
             android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show()
             viewModel.clearPurchaseError()
         }
@@ -133,7 +149,7 @@ fun ElectricityModuleScreen(
     }
     uiState.deliveryError?.let { error ->
         VtuErrorOverlay(
-            message = error,
+            message = tr(error),
             onDone = { viewModel.clearDelivery(); onBackToDashboard() }
         )
         return
@@ -164,6 +180,11 @@ fun ElectricityModuleScreen(
                         Icon(Icons.Default.ArrowBack, tr("back"), tint = Color.White)
                     }
                 },
+                actions = {
+                    TextButton(onClick = onViewHistory) {
+                        Text(tr("history"), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Black, titleContentColor = Color.White),
                 windowInsets = WindowInsets(0, 0, 0, 0)
             )
@@ -179,11 +200,11 @@ fun ElectricityModuleScreen(
                 .padding(start = 20.dp, end = 20.dp, bottom = 24.dp)
         ) {
             // Disco dropdown
-            SectionLabel("Provider")
+            SectionLabel(tr("provider"))
             var discoExpanded by remember { mutableStateOf(false) }
             ExposedDropdownMenuBox(expanded = discoExpanded, onExpandedChange = { discoExpanded = it }) {
                 OutlinedTextField(
-                    value = selectedDisco?.label ?: "Select provider",
+                    value = selectedDisco?.label ?: tr("select_provider"),
                     onValueChange = {},
                     readOnly = true,
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = discoExpanded) },
@@ -204,11 +225,11 @@ fun ElectricityModuleScreen(
             Spacer(Modifier.height(16.dp))
 
             // Meter number
-            SectionLabel("Meter Number")
+            SectionLabel(tr("meter_number"))
             OutlinedTextField(
                 value = meterNo,
                 onValueChange = { meterNo = it.filter { c -> c.isDigit() }.take(13) },
-                placeholder = { Text("Enter meter number", color = Color.Gray, fontSize = 14.sp) },
+                placeholder = { Text(tr("enter_meter_number"), color = Color.Gray, fontSize = 14.sp) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
                 trailingIcon = {
@@ -223,17 +244,17 @@ fun ElectricityModuleScreen(
                 Text(it, fontSize = 13.sp, color = Color(0xFF10B981), modifier = Modifier.padding(top = 6.dp))
             }
             uiState.verifyError?.let {
-                Text(it, fontSize = 13.sp, color = Color(0xFFDC2626), modifier = Modifier.padding(top = 6.dp))
+                Text(tr(it), fontSize = 13.sp, color = Color(0xFFDC2626), modifier = Modifier.padding(top = 6.dp))
             }
 
             Spacer(Modifier.height(16.dp))
 
             // Amount
-            SectionLabel("Amount")
+            SectionLabel(tr("amount"))
             OutlinedTextField(
                 value = amount,
                 onValueChange = { amount = it.filter { c -> c.isDigit() } },
-                placeholder = { Text("Enter amount", color = Color.Gray, fontSize = 14.sp) },
+                placeholder = { Text(tr("enter_amount"), color = Color.Gray, fontSize = 14.sp) },
                 prefix = { Text("₦", color = Color.White, fontSize = 14.sp) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
@@ -272,20 +293,46 @@ fun ElectricityModuleScreen(
                 enabled = !uiState.isPurchasing && ready
             ) {
                 if (uiState.isPurchasing) CircularProgressIndicator(color = Color.White, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
-                else Text("Pay Now", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                else Text(tr("pay_now"), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            }
+
+            if (ready) {
+                Spacer(Modifier.height(20.dp))
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1A1A)),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(tr("transaction_summary"), fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                            color = Color.White, modifier = Modifier.padding(bottom = 10.dp))
+                        ElectricitySummaryRow(tr("provider"), selectedDisco?.label ?: "")
+                        ElectricitySummaryRow(tr("meter_number"), meterNo)
+                        uiState.meterName?.let {
+                            ElectricitySummaryRow(tr("customer_name"), it)
+                        }
+                        ElectricitySummaryRow(tr("phone_number"), phone)
+                        ElectricitySummaryRow(tr("amount"), "₦${String.format("%,d", amt)}")
+                    }
+                }
             }
         }
     }
 
-    // Token dialog after successful purchase.
-    if (token != null) {
+
+    uiState.detailTransaction?.let { tx ->
+        com.moreplex.moreplexplus.presentation.transactions.TransactionDetailSheet(tx) {
+            token = null; viewModel.clearDelivery(); onBackToDashboard()
+        }
+    }
+    if (token != null && uiState.detailTransaction == null) {
         AlertDialog(
             onDismissRequest = { token = null },
-            confirmButton = { TextButton(onClick = { token = null }) { Text("Done", color = Color(0xFFE50914)) } },
-            title = { Text("Purchase Successful", color = Color.White) },
+            confirmButton = { TextButton(onClick = { token = null }) { Text(tr("done"), color = Color(0xFFE50914)) } },
+            title = { Text(tr("purchase_successful"), color = Color.White) },
             text = {
                 Column {
-                    Text("Your meter token:", color = Color.Gray, fontSize = 13.sp)
+                    Text(tr("your_meter_token"), color = Color.Gray, fontSize = 13.sp)
                     Spacer(Modifier.height(6.dp))
                     Text(token ?: "", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -313,3 +360,14 @@ private fun billFieldColors() = OutlinedTextFieldDefaults.colors(
     unfocusedTextColor = Color.White,
     cursorColor = Color(0xFFE50914)
 )
+
+@Composable
+fun ElectricitySummaryRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(label, fontSize = 13.sp, color = Color.Gray)
+        Text(value, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.White)
+    }
+}

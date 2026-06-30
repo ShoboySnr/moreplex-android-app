@@ -52,7 +52,7 @@ fun AllMoviesScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "All Movies",
+                        text = tr("all_movies"),
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp
@@ -62,7 +62,7 @@ fun AllMoviesScreen(
                     IconButton(onClick = onBackClick) {
                         Icon(
                             imageVector = Icons.Default.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = tr("back"),
                             tint = Color.White
                         )
                     }

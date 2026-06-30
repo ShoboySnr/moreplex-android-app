@@ -128,12 +128,12 @@ fun RegisterScreenNew(
                 .fillMaxSize()
                 .padding(paddingValues)
                 .verticalScroll(scrollState)
-                .padding(horizontal = 24.dp)
+                .padding(horizontal = 32.dp)
                 .padding(bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Image(
-                painter = painterResource(id = com.moreplex.moreplexplus.R.drawable.moreplexplus_logo),
+                painter = painterResource(id = com.moreplex.moreplexplus.R.drawable.moreplex_logo),
                 contentDescription = "Moreplex+ Logo",
                 modifier = Modifier.height(44.dp),
                 contentScale = ContentScale.Fit

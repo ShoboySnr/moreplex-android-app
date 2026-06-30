@@ -10,6 +10,11 @@ data class AuthResponse(
     val message: AuthMessageDto
 )
 
+data class VerifyCodeResponse(
+    @SerializedName("status") val status: String? = null,
+    @SerializedName("message") val message: String? = null
+)
+
 data class AuthMessageDto(
     @SerializedName("token")
     val token: String,

@@ -75,7 +75,7 @@ fun LanguageScreen(
         ) {
             item {
                 Text(
-                    text = "Select the language for content and app display",
+                    text = tr("language_screen_subtitle"),
                     fontSize = 13.sp,
                     color = Color.Gray,
                     modifier = Modifier.padding(bottom = 12.dp)

@@ -36,7 +36,7 @@ fun DecodersScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Decoders",
+                        text = tr("decoders"),
                         color = Color.White,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold
@@ -46,7 +46,7 @@ fun DecodersScreen(
                     IconButton(onClick = onBackClick) {
                         Icon(
                             imageVector = Icons.Default.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = tr("back"),
                             tint = Color.White
                         )
                     }
@@ -67,7 +67,7 @@ fun DecodersScreen(
             ) {
                 Icon(
                     imageVector = Icons.Default.Add,
-                    contentDescription = "Add Decoder",
+                    contentDescription = tr("add_decoder"),
                     tint = Color.White
                 )
             }
@@ -120,7 +120,7 @@ fun DecodersScreen(
                     ) {
                         item {
                             InfoCard(
-                                text = "Manage your Moreplex decoders. You can add, remove, or view the status of your registered decoders."
+                                text = tr("decoders_description")
                             )
                         }
                         
@@ -209,12 +209,12 @@ private fun DecoderCard(
                 )
                 Column {
                     Text(
-                        text = "Location",
+                        text = tr("location"),
                         fontSize = 12.sp,
                         color = Color.Gray
                     )
                     Text(
-                        text = decoder.location ?: "Unknown",
+                        text = decoder.location ?: tr("unknown"),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Color.White
@@ -237,12 +237,12 @@ private fun DecoderCard(
                 )
                 Column {
                     Text(
-                        text = "Last Seen",
+                        text = tr("last_seen"),
                         fontSize = 12.sp,
                         color = Color.Gray
                     )
                     Text(
-                        text = decoder.lastSeen ?: "Never",
+                        text = decoder.lastSeen ?: tr("never"),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Color.White
@@ -272,7 +272,7 @@ private fun DecoderCard(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Refresh",
+                        text = tr("refresh"),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -297,7 +297,7 @@ private fun DecoderCard(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Remove",
+                        text = tr("remove"),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold
                     )

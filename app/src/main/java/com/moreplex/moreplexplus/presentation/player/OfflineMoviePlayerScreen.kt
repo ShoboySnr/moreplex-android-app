@@ -1,5 +1,7 @@
 package com.moreplex.moreplexplus.presentation.player
 
+import com.moreplex.moreplexplus.core.i18n.tr
+
 import android.app.Activity
 import android.content.pm.ActivityInfo
 import android.view.ViewGroup
@@ -90,7 +92,7 @@ fun OfflineMoviePlayerScreen(
     ) {
         if (url.isBlank()) {
             Text(
-                text = "This download is not available to play.",
+                text = tr("download_not_available"),
                 color = Color.White,
                 modifier = Modifier.align(Alignment.Center)
             )
@@ -122,7 +124,7 @@ fun OfflineMoviePlayerScreen(
         ) {
             Icon(
                 imageVector = Icons.Default.ArrowBack,
-                contentDescription = "Back",
+                contentDescription = tr("back"),
                 tint = Color.White,
                 modifier = Modifier.size(32.dp)
             )

@@ -12,17 +12,6 @@ import team.opay.business.cashier.sdk.api.UserInfo
 import team.opay.business.cashier.sdk.api.WebJsResponse
 import team.opay.business.cashier.sdk.pay.PaymentTask
 
-/**
- * Thin Activity that hosts the OPay SDK PaymentTask.
- * Launched by the VTU screens (airtime/data/electricity/cable) for Nigerian users.
- *
- * Flow (per OPay docs):
- *  1. createOrder() opens the OPay cashier. Its callback SUCCESS only means the cashier
- *     launched — NOT that payment finished, so we must NOT finish here on SUCCESS.
- *  2. When the user pays and taps "Return to merchant", the cashier returns the real outcome
- *     through onActivityResult(REQUEST_PAYMENT) as a WebJsResponse.orderStatus. We map that to
- *     our result and finish — otherwise the empty activity just sits there blank.
- */
 class OPayPaymentActivity : FragmentActivity() {
 
     companion object {

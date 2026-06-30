@@ -38,7 +38,7 @@ fun ContactUsScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text("Help & Contact Us", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(tr("help_contact_us"), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
@@ -65,7 +65,7 @@ fun ContactUsScreen(
             item {
                 ContactInfoCard(
                     icon = Icons.Default.Email,
-                    label = "Email",
+                    label = tr("email"),
                     value = "info@moreplex.com",
                     onClick = { openEmail("info@moreplex.com") }
                 )
@@ -73,7 +73,7 @@ fun ContactUsScreen(
             item {
                 ContactInfoCard(
                     icon = Icons.Default.Phone,
-                    label = "Phone",
+                    label = tr("phone"),
                     value = "reachus@moreplexgroup.com",
                     onClick = { openEmail("reachus@moreplexgroup.com") }
                 )
@@ -81,7 +81,7 @@ fun ContactUsScreen(
             item {
                 ContactInfoCard(
                     icon = Icons.Default.Place,
-                    label = "Address",
+                    label = tr("address"),
                     value = "Moreplex Inc Hawthorne, Ca, USA.",
                     onClick = null
                 )

@@ -207,7 +207,7 @@ fun LiveTVHeader(
                 OutlinedTextField(
                     value = selectedCategory?.let { slug ->
                         categories.find { it.slug == slug }?.name
-                    } ?: "All Categories",
+                    } ?: tr("all_categories"),
                     onValueChange = {},
                     readOnly = true,
                     trailingIcon = {

@@ -89,7 +89,7 @@ fun ForgotPasswordScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Image(
-                        painter = painterResource(id = com.moreplex.moreplexplus.R.drawable.moreplexplus_logo),
+                        painter = painterResource(id = com.moreplex.moreplexplus.R.drawable.moreplex_logo),
                         contentDescription = "Moreplex+ Logo",
                         modifier = Modifier
                             .height(50.dp)

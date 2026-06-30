@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.sp
 import com.moreplex.moreplexplus.presentation.components.ThreeDotsLoader
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.moreplex.moreplexplus.presentation.components.AppHeader
+import com.moreplex.moreplexplus.core.i18n.tr
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -35,16 +36,16 @@ fun NotificationsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Notifications", fontSize = 18.sp, fontWeight = FontWeight.Bold) },
+                title = { Text(tr("notifications"), fontSize = 18.sp, fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White)
+                        Icon(Icons.Default.ArrowBack, contentDescription = tr("back"), tint = Color.White)
                     }
                 },
                 actions = {
                     if (uiState.notifications.isNotEmpty()) {
                         TextButton(onClick = { viewModel.markAllAsRead() }) {
-                            Text("Mark all as read", fontSize = 13.sp, color = Color(0xFFE50914))
+                            Text(tr("mark_all_as_read"), fontSize = 13.sp, color = Color(0xFFE50914))
                         }
                     }
                 },
@@ -69,7 +70,7 @@ fun NotificationsScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Text(uiState.error ?: "An error occurred", color = Color.White, fontSize = 14.sp)
+                        Text(uiState.error?.let { tr(it) } ?: tr("an_error_occurred"), color = Color.White, fontSize = 14.sp)
                         Spacer(modifier = Modifier.height(12.dp))
                         Button(
                             onClick = { viewModel.loadNotifications() },
@@ -78,7 +79,7 @@ fun NotificationsScreen(
                                 contentColor = Color.White
                             )
                         ) {
-                            Text("Retry", color = Color.White)
+                            Text(tr("retry"), color = Color.White)
                         }
                     }
                 }
@@ -95,9 +96,9 @@ fun NotificationsScreen(
                             modifier = Modifier.size(48.dp)
                         )
                         Spacer(modifier = Modifier.height(12.dp))
-                        Text("No notifications yet", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text(tr("no_notifications_yet"), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text("We'll notify you when something new arrives", fontSize = 12.sp, color = Color.Gray)
+                        Text(tr("notifications_empty_subtitle"), fontSize = 12.sp, color = Color.Gray)
                     }
                 }
                 else -> {

@@ -20,7 +20,6 @@ import com.moreplex.moreplexplus.data.local.preferences.PreferencesManager
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import com.moreplex.moreplexplus.presentation.auth.forgotpassword.ForgotPasswordScreen
-import com.moreplex.moreplexplus.presentation.auth.login.LoginScreen
 import com.moreplex.moreplexplus.presentation.category.CategoryDetailScreen
 import com.moreplex.moreplexplus.presentation.main.MainScreen
 import com.moreplex.moreplexplus.presentation.profiles.BrowseProfilesScreen
@@ -57,6 +56,11 @@ fun NavGraph(
                 onLoginSuccess = {
                     navController.navigate(Screen.BrowseProfiles.route) {
                         popUpTo(Screen.Welcome.route) { inclusive = true }
+                    }
+                },
+                onNeedsEmailVerification = { emailToVerify ->
+                    navController.navigate(Screen.VerifyEmail.createRoute(emailToVerify)) {
+                        popUpTo(Screen.Login.route) { inclusive = true }
                     }
                 },
                 onNavigateToRegister = {
@@ -119,6 +123,11 @@ fun NavGraph(
                 onVerified = { _ ->
                     navController.navigate(Screen.BrowseProfiles.route) {
                         popUpTo(Screen.Welcome.route) { inclusive = true }
+                    }
+                },
+                onLogout = {
+                    navController.navigate(Screen.Welcome.route) {
+                        popUpTo(0) { inclusive = true }
                     }
                 },
                 onNavigateBack = { navController.popBackStack() }
@@ -472,9 +481,19 @@ fun NavGraph(
         }
         
         composable(Screen.AccountSettings.route) {
+            val viewModel: com.moreplex.moreplexplus.presentation.auth.login.LoginViewModel = hiltViewModel()
             com.moreplex.moreplexplus.presentation.more.AccountSettingsScreen(
                 onBackClick = { navController.popBackStack() },
-                onNavigateToSetting = { route -> navController.navigate(route) }
+                onNavigateToSetting = { route -> navController.navigate(route) },
+                onSwitchProfile = {
+                    navController.navigate(Screen.BrowseProfiles.route)
+                },
+                onLogout = {
+                    viewModel.logout()
+                    navController.navigate(Screen.Welcome.route) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                }
             )
         }
 

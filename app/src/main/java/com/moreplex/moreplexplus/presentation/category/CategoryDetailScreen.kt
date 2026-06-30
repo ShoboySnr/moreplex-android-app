@@ -68,7 +68,7 @@ fun CategoryDetailScreen(
                     IconButton(onClick = onBackClick) {
                         Icon(
                             imageVector = Icons.Default.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = tr("back"),
                             tint = Color.White
                         )
                     }
@@ -135,7 +135,7 @@ fun CategoryDetailScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No movies found",
+                            text = tr("movies_not_found"),
                             color = Color.White,
                             fontSize = 16.sp
                         )

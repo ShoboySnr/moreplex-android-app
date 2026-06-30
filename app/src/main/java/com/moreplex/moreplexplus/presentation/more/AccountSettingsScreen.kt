@@ -21,14 +21,16 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun AccountSettingsScreen(
     onBackClick: () -> Unit,
-    onNavigateToSetting: (String) -> Unit = {}
+    onNavigateToSetting: (String) -> Unit = {},
+    onSwitchProfile: () -> Unit = {},
+    onLogout: () -> Unit = {}
 ) {
     val settingsItems = listOf(
-        SettingItem(com.moreplex.moreplexplus.core.i18n.tr("profile_information"), "Manage your profile details", Icons.Default.Person, "personal_information"),
-        SettingItem(com.moreplex.moreplexplus.core.i18n.tr("NavBar.language"), "Choose content and display language", Icons.Default.Language, "language"),
-        SettingItem(com.moreplex.moreplexplus.core.i18n.tr("notification"), "Manage notification preferences", Icons.Default.Notifications, "notifications"),
-        SettingItem(com.moreplex.moreplexplus.core.i18n.tr("devices"), "Active sessions and connected devices", Icons.Default.Devices, "devices"),
-        SettingItem(com.moreplex.moreplexplus.core.i18n.tr("security"), "Password and security settings", Icons.Default.Security, "security")
+        SettingItem(com.moreplex.moreplexplus.core.i18n.tr("profile_information"), com.moreplex.moreplexplus.core.i18n.tr("profile_subtitle"), Icons.Default.Person, "personal_information"),
+        SettingItem(com.moreplex.moreplexplus.core.i18n.tr("NavBar.language"), com.moreplex.moreplexplus.core.i18n.tr("language_subtitle"), Icons.Default.Language, "language"),
+        SettingItem(com.moreplex.moreplexplus.core.i18n.tr("notification"), com.moreplex.moreplexplus.core.i18n.tr("notifications_subtitle"), Icons.Default.Notifications, "notifications"),
+        SettingItem(com.moreplex.moreplexplus.core.i18n.tr("devices"), com.moreplex.moreplexplus.core.i18n.tr("account_active_sessions_subtitle"), Icons.Default.Devices, "devices"),
+        SettingItem(com.moreplex.moreplexplus.core.i18n.tr("security"), com.moreplex.moreplexplus.core.i18n.tr("security_subtitle"), Icons.Default.Security, "security")
     )
 
     Scaffold(
@@ -65,10 +67,34 @@ fun AccountSettingsScreen(
                 .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            item {
+                SettingItemCard(
+                    item = SettingItem(
+                        com.moreplex.moreplexplus.core.i18n.tr("NavBar.switch_profile"),
+                        com.moreplex.moreplexplus.core.i18n.tr("switch_profile_subtitle"),
+                        Icons.Default.SwapHoriz,
+                        "switch_profile"
+                    ),
+                    onClick = onSwitchProfile
+                )
+            }
+
             items(settingsItems) { item ->
                 SettingItemCard(
                     item = item,
                     onClick = { onNavigateToSetting(item.route) }
+                )
+            }
+
+            item {
+                SettingItemCard(
+                    item = SettingItem(
+                        com.moreplex.moreplexplus.core.i18n.tr("log_out"),
+                        com.moreplex.moreplexplus.core.i18n.tr("signout_subtitle"),
+                        Icons.Default.Logout,
+                        "logout"
+                    ),
+                    onClick = onLogout
                 )
             }
         }

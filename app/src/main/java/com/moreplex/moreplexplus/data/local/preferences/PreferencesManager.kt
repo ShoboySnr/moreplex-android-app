@@ -38,6 +38,7 @@ class PreferencesManager @Inject constructor(
         val USER_PHONE_NUMBER = stringPreferencesKey("user_phone_number")
         val USER_COUNTRY = stringPreferencesKey("user_country")
         val USER_SUBSCRIBED = booleanPreferencesKey("user_subscribed")
+        val EMAIL_VERIFIED = booleanPreferencesKey("email_verified")
         val LOCALE = stringPreferencesKey(Constants.PREF_LOCALE)
         val IS_LOGGED_IN = booleanPreferencesKey(Constants.PREF_IS_LOGGED_IN)
         val PAYMENT_REFERENCE = stringPreferencesKey("payment_reference")
@@ -163,6 +164,17 @@ class PreferencesManager @Inject constructor(
     suspend fun saveUserSubscribed(subscribed: Boolean) {
         dataStore.edit { preferences ->
             preferences[PreferencesKeys.USER_SUBSCRIBED] = subscribed
+        }
+    }
+
+    // Whether the user's email is verified — gates all authenticated areas.
+    val emailVerified: Flow<Boolean> = dataStore.data.map { preferences ->
+        preferences[PreferencesKeys.EMAIL_VERIFIED] ?: false
+    }
+
+    suspend fun saveEmailVerified(verified: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.EMAIL_VERIFIED] = verified
         }
     }
 

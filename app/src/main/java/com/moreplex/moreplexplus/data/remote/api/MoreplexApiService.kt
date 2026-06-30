@@ -35,18 +35,20 @@ interface MoreplexApiService {
         @Query("locale") locale: String
     ): Response<Unit>
     
+    // Emails a verification link to the account (backend builds the signed verify-email URL).
     @POST("verify-email")
-    suspend fun verifyEmail(
+    suspend fun sendVerificationLink(
         @Query("locale") locale: String,
         @Body request: Map<String, String>
-    ): Response<AuthResponse>
-    
+    ): Response<Unit>
+
+    // Marks the email verified server-side when the signed link is opened (id + sha1 key).
     @GET("verify-email")
     suspend fun checkEmailVerification(
         @Query("id") id: Int,
         @Query("key") key: String,
         @Query("locale") locale: String
-    ): Response<AuthResponse>
+    ): Response<Unit>
     
     @POST("forgot-password")
     suspend fun forgotPassword(
@@ -70,76 +72,82 @@ interface MoreplexApiService {
     @GET("vtugate/data/categories/{network}")
     suspend fun getDataCategories(
         @Path("network") network: String
-    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtpass.DataCategoriesResponse>
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtu.DataCategoriesResponse>
 
     @GET("vtugate/data/plans-by-service/{serviceId}")
     suspend fun getDataPlansByService(
         @Path("serviceId") serviceId: String
-    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtpass.DataPlansResponse>
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtu.DataPlansResponse>
 
     @GET("vtugate/data/plans/{network}")
     suspend fun getDataPlans(
         @Path("network") network: String
-    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtpass.DataPlansResponse>
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtu.DataPlansResponse>
 
     @POST("vtugate/data/purchase")
     suspend fun purchaseData(
-        @Body request: com.moreplex.moreplexplus.data.remote.dto.vtpass.DataPurchaseRequest
-    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtpass.DataPurchaseResponse>
+        @Body request: com.moreplex.moreplexplus.data.remote.dto.vtu.DataPurchaseRequest
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtu.DataPurchaseResponse>
 
     @POST("vtugate/airtime/purchase")
     suspend fun purchaseAirtime(
-        @Body request: com.moreplex.moreplexplus.data.remote.dto.vtpass.AirtimePurchaseRequest
-    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtpass.AirtimePurchaseResponse>
+        @Body request: com.moreplex.moreplexplus.data.remote.dto.vtu.AirtimePurchaseRequest
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtu.AirtimePurchaseResponse>
 
     // Networks shown in the airtime/data screens (fetched live from VTUGate).
     @GET("vtugate/networks")
-    suspend fun getNetworks(): Response<com.moreplex.moreplexplus.data.remote.dto.vtpass.NetworksResponse>
+    suspend fun getNetworks(): Response<com.moreplex.moreplexplus.data.remote.dto.vtu.NetworksResponse>
 
     // Poll targets for the airtime/data payment (no dependency on the browser redirect).
     @GET("vtugate/airtime/verify/{requestId}")
     suspend fun verifyAirtime(
         @Path("requestId") requestId: String
-    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtpass.VtpassVerifyResponse>
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtu.VtuVerifyResponse>
 
     @GET("vtugate/data/verify/{requestId}")
     suspend fun verifyData(
         @Path("requestId") requestId: String
-    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtpass.VtpassVerifyResponse>
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtu.VtuVerifyResponse>
+
+    @POST("vtugate/wallet/fund")
+    suspend fun fundWallet(
+        @Body request: com.moreplex.moreplexplus.data.remote.dto.vtu.WalletFundRequest
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtu.WalletFundResponse>
+
+    @GET("vtugate/wallet/verify/{requestId}")
+    suspend fun verifyWalletFunding(
+        @Path("requestId") requestId: String
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtu.VtuVerifyResponse>
+
+    @POST("vtu/create-paypal-payment")
+    suspend fun createPayPalVtuPayment(
+        @Body request: com.moreplex.moreplexplus.data.remote.dto.vtu.VtuPayPalRequest
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.payment.PaymentResponse>
+
+    @POST("vtu/create-pawapay-payment")
+    suspend fun createPawaPayVtuDeposit(
+        @Body request: com.moreplex.moreplexplus.data.remote.dto.vtu.VtuPawaPayRequest
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.payment.PaymentResponse>
 
     // ==================== Electricity ====================
     @GET("vtugate/electricity/discos")
-    suspend fun getElectricityDiscos(): Response<com.moreplex.moreplexplus.data.remote.dto.vtpass.DiscosResponse>
+    suspend fun getElectricityDiscos(): Response<com.moreplex.moreplexplus.data.remote.dto.vtu.DiscosResponse>
 
     @POST("vtugate/electricity/verify")
     suspend fun verifyElectricity(
-        @Body request: com.moreplex.moreplexplus.data.remote.dto.vtpass.ElectricityVerifyRequest
-    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtpass.ElectricityVerifyResponse>
+        @Body request: com.moreplex.moreplexplus.data.remote.dto.vtu.ElectricityVerifyRequest
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtu.ElectricityVerifyResponse>
 
     @POST("vtugate/electricity/purchase")
     suspend fun purchaseElectricity(
-        @Body request: com.moreplex.moreplexplus.data.remote.dto.vtpass.ElectricityPurchaseRequest
-    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtpass.BillPurchaseResponse>
+        @Body request: com.moreplex.moreplexplus.data.remote.dto.vtu.ElectricityPurchaseRequest
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtu.BillPurchaseResponse>
 
-    // ==================== Cable TV ====================
-    @GET("vtugate/tv/services")
-    suspend fun getTvServices(): Response<com.moreplex.moreplexplus.data.remote.dto.vtpass.TvServicesResponse>
-
-    @POST("vtugate/tv/verify")
-    suspend fun verifyCableTv(
-        @Body request: com.moreplex.moreplexplus.data.remote.dto.vtpass.TvVerifyRequest
-    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtpass.TvVerifyResponse>
-
-    @POST("vtugate/tv/purchase")
-    suspend fun purchaseCableTv(
-        @Body request: com.moreplex.moreplexplus.data.remote.dto.vtpass.TvPurchaseRequest
-    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtpass.BillPurchaseResponse>
-
-    // Poll target for bills (electricity / cable TV).
+    // Poll target for bills (electricity).
     @GET("vtugate/bill/verify/{requestId}")
     suspend fun verifyBill(
         @Path("requestId") requestId: String
-    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtpass.BillVerifyResponse>
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtu.BillVerifyResponse>
 
     // ==================== Movies ====================
     
@@ -193,7 +201,8 @@ interface MoreplexApiService {
     suspend fun getCategoryMovies(
         @Path("slug") slug: String,
         @Query("locale") locale: String,
-        @Query("page") page: Int
+        @Query("page") page: Int,
+        @Query("per_page") perPage: Int? = null
     ): Response<com.moreplex.moreplexplus.data.remote.dto.movie.CategoryMoviesResponse>
     
     @GET("movies/search/{query}")
@@ -620,7 +629,8 @@ interface MoreplexApiService {
         @Query("month") month: Int? = null,
         @Query("year") year: Int? = null,
         @Query("profile_id") profileId: String? = null,
-        @Query("per_page") perPage: Int = 50
+        @Query("page") page: Int = 1,
+        @Query("per_page") perPage: Int = 20
     ): Response<com.moreplex.moreplexplus.data.remote.dto.transaction.TransactionListResponse>
 
     @GET("vtugate/transactions/{id}")

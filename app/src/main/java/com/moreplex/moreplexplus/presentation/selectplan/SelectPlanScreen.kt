@@ -97,107 +97,15 @@ fun SelectPlanScreen(
     
     Scaffold(
         topBar = {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = Color.Black
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    androidx.compose.foundation.Image(
-                        painter = painterResource(id = R.drawable.moreplexplus_logo),
-                        contentDescription = "Moreplex Logo",
-                        modifier = Modifier
-                            .fillMaxWidth(0.4f)
-                            .height(70.dp),
-                        contentScale = ContentScale.Fit
-                    )
-                    
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box {
-                            Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(Color(0xFF1E1E1E))
-                                    .clickable { languageExpanded = true }
-                                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = selectedLanguage.name,
-                                    color = Color.White,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
-                                Icon(
-                                    imageVector = Icons.Default.ArrowDropDown,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                            
-                            DropdownMenu(
-                                expanded = languageExpanded,
-                                onDismissRequest = { languageExpanded = false },
-                                modifier = Modifier
-                                    .background(Color.Black)
-                                    .width(180.dp)
-                                    .heightIn(max = 300.dp)
-                            ) {
-                                com.moreplex.moreplexplus.presentation.components.availableLanguages.forEach { language ->
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                text = language.name,
-                                                color = Color.White,
-                                                fontSize = 14.sp
-                                            )
-                                        },
-                                        onClick = {
-                                            selectedLanguage = language
-                                            languageExpanded = false
-                                        },
-                                        modifier = Modifier.background(
-                                            if (selectedLanguage.code == language.code) 
-                                                Color(0xFF1E1E1E) 
-                                            else 
-                                                Color.Transparent
-                                        )
-                                    )
-                                }
-                            }
-                        }
-                        
-                        Button(
-                            onClick = onLogout,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFFE50914),
-                                contentColor = Color.White
-                            ),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text(
-                                text = tr("logout"),
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    }
-                }
-            }
+            com.moreplex.moreplexplus.presentation.components.AppHeader(
+                onProfileClick = {},
+                onNotificationClick = {},
+                onLogoClick = {},
+                showProfile = false
+            )
         },
         containerColor = Color.Black
-    ) { paddingValues ->
+        ) { paddingValues ->
         Box(
             modifier = Modifier
                 .fillMaxSize()

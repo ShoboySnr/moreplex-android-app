@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.CurrencyBitcoin
 import androidx.compose.material.icons.filled.Smartphone
@@ -79,6 +80,7 @@ private fun PaymentMethodRow(
         PaymentMethod.MOBILE_MONEY -> Triple(Icons.Filled.Smartphone, "mobile_money_payment", "pay_with_mobile_money")
         PaymentMethod.CRYPTO -> Triple(Icons.Filled.CurrencyBitcoin, "pay_with_crypto", "pay_with_crypto_subtitle")
         PaymentMethod.WALLET -> Triple(Icons.Filled.Wallet, "pay_with_wallet", "wallet_payment_subtitle")
+        PaymentMethod.VOUCHER -> Triple(Icons.Filled.ConfirmationNumber, "pay_with_voucher", "voucher_payment_subtitle")
     }
 
     val (isDisabled, noticeKey) = com.moreplex.moreplexplus.core.util.PaymentMethods.getDisabledState(method, price, country)

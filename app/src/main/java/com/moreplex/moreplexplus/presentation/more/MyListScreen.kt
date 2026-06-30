@@ -131,7 +131,7 @@ private fun EmptyListState() {
         verticalArrangement = Arrangement.Center
     ) {
         Text(
-            text = "Your list is empty",
+            text = tr("my_list_empty"),
             fontSize = 24.sp,
             fontWeight = FontWeight.Bold,
             color = Color.White,
@@ -139,7 +139,7 @@ private fun EmptyListState() {
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "Add movies and shows to your list to watch them later",
+            text = tr("my_list_empty_subtitle"),
             fontSize = 14.sp,
             color = Color.Gray,
             textAlign = TextAlign.Center

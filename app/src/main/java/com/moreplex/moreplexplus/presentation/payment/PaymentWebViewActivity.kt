@@ -80,12 +80,12 @@ class PaymentWebViewActivity : ComponentActivity() {
         }
     }
 
-    /** Poll vtpass/{type}/verify/{requestId} until the backend confirms the payment. */
+    /** Poll vtugate/{type}/verify/{requestId} until the backend confirms the payment. */
     private fun startPolling(requestId: String, verifyType: String) {
         lifecycleScope.launch {
-            repeat(30) { // ~90s at 3s intervals
+            repeat(15) { // ~90s at 3s intervals
                 if (completed || !isActive) return@launch
-                delay(3000)
+                delay(2000)
                 if (completed || !isActive) return@launch
                 try {
                     val ok = when (verifyType) {

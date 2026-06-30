@@ -37,7 +37,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var localizationManager: com.moreplex.moreplexplus.core.i18n.LocalizationManager
-    
+
+    private var pendingDeepLink by mutableStateOf<DeepLinkData?>(null)
+
     private val requestNotificationPermission =
         registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { /* no-op */ }
 
@@ -47,7 +49,6 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
-        // Android 13+ requires runtime permission to post notifications
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
                 != android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -56,9 +57,10 @@ class MainActivity : ComponentActivity() {
             }
         }
         
+        pendingDeepLink = handleDeepLink(intent)
+
         setContent {
-            var deepLinkData by remember { mutableStateOf(handleDeepLink(intent)) }
-            
+
 
             MoreplexPlusTheme {
                 val systemUiController = rememberSystemUiController()
@@ -67,8 +69,6 @@ class MainActivity : ComponentActivity() {
                     darkIcons = false
                 )
 
-                // Active locale → Localizer, provided down the tree. Switching the
-                // stored locale recomposes the whole app into the new language instantly.
                 val locale by preferencesManager.locale.collectAsState(initial = "en")
                 val localizer by androidx.compose.runtime.produceState(
                     initialValue = com.moreplex.moreplexplus.core.i18n.Localizer.EMPTY,
@@ -84,7 +84,6 @@ class MainActivity : ComponentActivity() {
                 val profileId by preferencesManager.profileId.collectAsState(initial = null)
                 val subscriptionCheckState by mainViewModel.subscriptionCheckState.collectAsState()
                 
-                // Check subscription status when user is logged in and start periodic checks
                 LaunchedEffect(isLoggedIn) {
                     if (isLoggedIn == true) {
                         mainViewModel.checkSubscriptionStatus()
@@ -97,9 +96,6 @@ class MainActivity : ComponentActivity() {
                 androidx.compose.runtime.CompositionLocalProvider(
                     com.moreplex.moreplexplus.core.i18n.LocalLocalizer provides localizer
                 ) {
-                // Wait until login state is known AND (for logged-in users) the subscription
-                // check has resolved, so the start destination is computed once and the
-                // NavHost isn't recreated mid-session (which caused the screen to load twice).
                 val authResolved = isLoggedIn == false ||
                         (isLoggedIn == true && !subscriptionCheckState.isLoading)
 
@@ -114,21 +110,18 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier.fillMaxSize(),
                         color = MaterialTheme.colorScheme.background
                     ) {
-                        // Key only on auth state: recreate the graph on login/logout,
-                        // never on transient subscription/profile changes.
                         androidx.compose.runtime.key(isLoggedIn) {
                             val navController = rememberNavController()
                             
-                            // Handle deep link navigation
-                            LaunchedEffect(deepLinkData) {
-                                deepLinkData?.let { (userId: String, key: String) ->
-                                    // Convert userId from String to Int for navigation
+                            // Handle verify-email deep link navigation
+                            LaunchedEffect(pendingDeepLink) {
+                                pendingDeepLink?.let { (userId: String, key: String) ->
                                     userId.toIntOrNull()?.let { userIdInt ->
                                         navController.navigate(
                                             Screen.EmailVerified.createRoute(userIdInt, key)
                                         )
                                     }
-                                    deepLinkData = null // Clear after navigation
+                                    pendingDeepLink = null // Clear after navigation
                                 }
                             }
                             
@@ -163,18 +156,26 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        // Deep link will be handled in setContent composition
+
+        pendingDeepLink = handleDeepLink(intent)
     }
-    
+
     private fun handleDeepLink(intent: Intent?): DeepLinkData? {
-        val data = intent?.data
-        if (data != null && data.scheme == "https" && data.host == "moreplex.com") {
-            val path = data.pathSegments
-            if (path.size >= 3 && path[0] == "verify-email") {
-                val userId = path[1]
-                val key = path[2]
-                return DeepLinkData(userId, key)
-            }
+        val data = intent?.data ?: return null
+        val host = data.host ?: return null
+        val isMoreplexHost = host.endsWith("moreplextv.com") || host.endsWith("moreplex.com")
+        if (data.scheme != "https" || !isMoreplexHost) return null
+        if (data.path?.startsWith("/verify-email") != true) return null
+
+        val queryId = data.getQueryParameter("id")
+        val queryKey = data.getQueryParameter("key")
+        if (!queryId.isNullOrBlank() && !queryKey.isNullOrBlank()) {
+            return DeepLinkData(queryId, queryKey)
+        }
+
+        val path = data.pathSegments
+        if (path.size >= 3 && path[0] == "verify-email") {
+            return DeepLinkData(path[1], path[2])
         }
         return null
     }

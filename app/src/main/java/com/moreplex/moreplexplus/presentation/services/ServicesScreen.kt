@@ -37,11 +37,11 @@ fun ServicesScreen(
 ) {
     val isNigeria by viewModel.isNigeria.collectAsState()
 
-    // VTU services (airtime/data/electricity/cable) are only shown to Nigeria users.
     val services = buildList {
         add(ServiceItem("movies", "movies", Icons.Default.Movie))
         add(ServiceItem("offline_movies", "offline_movies", Icons.Default.FolderOpen))
         add(ServiceItem("live_tv", "live_tv", Icons.Default.LiveTv))
+        add(ServiceItem("fund_wallet", "fund_wallet", Icons.Default.AccountBalanceWallet))
         if (isNigeria) {
             add(ServiceItem("airtime", "airtime", Icons.Default.Phone))
             add(ServiceItem("data", "data", Icons.Default.SignalCellularAlt))

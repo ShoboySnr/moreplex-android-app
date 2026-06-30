@@ -1,5 +1,7 @@
 package com.moreplex.moreplexplus.presentation.player.offline
 
+import com.moreplex.moreplexplus.core.i18n.tr
+
 import android.app.Activity
 import android.content.pm.ActivityInfo
 import android.net.Uri
@@ -88,7 +90,7 @@ fun EncryptedOfflinePlayerScreen(onBack: () -> Unit) {
     ) {
         if (!playable) {
             Text(
-                text = "Unable to play this movie offline.",
+                text = tr("unable_to_play_offline"),
                 color = Color.White,
                 modifier = Modifier.align(Alignment.Center)
             )
@@ -118,7 +120,7 @@ fun EncryptedOfflinePlayerScreen(onBack: () -> Unit) {
                 .navigationBarsPadding()
                 .padding(16.dp)
         ) {
-            Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White, modifier = Modifier.size(32.dp))
+            Icon(Icons.Default.ArrowBack, contentDescription = tr("back"), tint = Color.White, modifier = Modifier.size(32.dp))
         }
     }
 }

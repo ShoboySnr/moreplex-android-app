@@ -34,8 +34,7 @@ class PaymentVerificationViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
             val locale = preferencesManager.locale.first()
-            // Poll up to 12 times at 5s intervals (60s total) to allow OPay webhook time to land
-            repeat(12) { attempt ->
+            repeat(24) { attempt ->
                 try {
                     val response = apiService.verifyPayment(reference, locale)
                     if (response.isSuccessful && response.body() != null) {
@@ -57,13 +56,13 @@ class PaymentVerificationViewModel @Inject constructor(
                     }
                 } catch (_: Exception) { /* retry */ }
                 // Not confirmed yet — wait 5s before next attempt (skip delay on last attempt)
-                if (attempt < 11) delay(5_000)
+                if (attempt < 23) delay(5_000)
             }
             // All attempts exhausted
             _uiState.value = _uiState.value.copy(
                 isLoading = false,
                 isSuccess = false,
-                error = "Payment received but activation is taking longer than expected. Please tap Retry or restart the app."
+                error = "Payment verification is taking longer than expected. Your payment may still be processing. Please tap Retry to check again."
             )
         }
     }

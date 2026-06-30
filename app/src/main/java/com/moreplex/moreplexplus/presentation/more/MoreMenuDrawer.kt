@@ -96,7 +96,7 @@ fun MoreMenuBottomSheet(
                 if (profileImageUrl != null) {
                     Image(
                         painter = rememberAsyncImagePainter(profileImageUrl),
-                        contentDescription = "Profile",
+                        contentDescription = com.moreplex.moreplexplus.core.i18n.tr("profile"),
                         modifier = Modifier
                             .size(56.dp)
                             .clip(CircleShape),
@@ -110,7 +110,7 @@ fun MoreMenuBottomSheet(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Person,
-                            contentDescription = "Profile",
+                            contentDescription = com.moreplex.moreplexplus.core.i18n.tr("profile"),
                             tint = Color.White,
                             modifier = Modifier.padding(12.dp)
                         )
@@ -119,9 +119,9 @@ fun MoreMenuBottomSheet(
 
                 Column {
                     val greeting = when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
-                        in 0..11 -> "Good morning"
-                        in 12..16 -> "Good afternoon"
-                        else -> "Good evening"
+                        in 0..11 -> com.moreplex.moreplexplus.core.i18n.tr("good_morning")
+                        in 12..16 -> com.moreplex.moreplexplus.core.i18n.tr("good_afternoon")
+                        else -> com.moreplex.moreplexplus.core.i18n.tr("good_evening")
                     }
                     Text(
                         text = "Hello $currentProfileName,",

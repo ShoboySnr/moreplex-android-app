@@ -68,7 +68,7 @@ fun MovieDetailBottomSheet(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "Close",
+                        contentDescription = tr("close"),
                         tint = Color.White
                     )
                 }
@@ -183,7 +183,7 @@ fun MovieDetailBottomSheet(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "Watch Now",
+                                text = tr("watch_now"),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1
@@ -225,7 +225,7 @@ fun MovieDetailBottomSheet(
                     modifier = Modifier.padding(horizontal = 16.dp)
                 ) {
                     Text(
-                        text = tr("Overview"),
+                        text = tr("movie_overview"),
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
@@ -244,7 +244,7 @@ fun MovieDetailBottomSheet(
             // Language
             if (movie.language != null) {
                 DetailRow(
-                    label = "Language",
+                    label = tr("language"),
                     value = movie.language
                 )
             }
@@ -255,7 +255,7 @@ fun MovieDetailBottomSheet(
             // Genre
             if (movie.genre != null) {
                 DetailRow(
-                    label = "Genre",
+                    label = tr("genre"),
                     value = movie.genre
                 )
             }
@@ -263,7 +263,7 @@ fun MovieDetailBottomSheet(
             // Rating
             if (movie.rating != null) {
                 DetailRow(
-                    label = "Rating",
+                    label = tr("rating"),
                     value = movie.rating
                 )
             }
@@ -418,7 +418,7 @@ private fun TrailerVideoPlayer(
                     ) {
                         Icon(
                             imageVector = Icons.Default.PlayArrow,
-                            contentDescription = "Play Trailer",
+                            contentDescription = tr("play_trailer"),
                             tint = Color.Black,
                             modifier = Modifier
                                 .fillMaxSize()
@@ -454,7 +454,7 @@ private fun TrailerVideoPlayer(
                 ) {
                     Icon(
                         imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        contentDescription = if (isPlaying) "Pause" else "Play",
+                        contentDescription = if (isPlaying) tr("pause") else tr("play"),
                         tint = Color.Black,
                         modifier = Modifier.size(32.dp)
                     )
@@ -473,7 +473,7 @@ private fun TrailerVideoPlayer(
                 ) {
                     Icon(
                         imageVector = if (isMuted) Icons.Default.VolumeOff else Icons.Default.VolumeUp,
-                        contentDescription = if (isMuted) "Unmute" else "Mute",
+                        contentDescription = if (isMuted) tr("unmute") else tr("mute"),
                         tint = Color.White,
                         modifier = Modifier.size(24.dp)
                     )

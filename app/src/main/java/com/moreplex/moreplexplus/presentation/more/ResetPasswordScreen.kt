@@ -36,7 +36,7 @@ fun ResetPasswordScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Reset Password",
+                        text = tr("reset_password"),
                         color = Color.White,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
@@ -62,7 +62,7 @@ fun ResetPasswordScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
+                .padding(start = 24.dp, end = 24.dp, bottom = 12.dp)
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -85,7 +85,7 @@ fun ResetPasswordScreen(
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
-                        text = "Your password must be at least 8 characters long and include uppercase, lowercase, numbers, and special characters.",
+                        text = tr("password_requirements"),
                         fontSize = 12.sp,
                         color = Color.White.copy(alpha = 0.8f),
                         lineHeight = 16.sp
@@ -173,7 +173,7 @@ fun ResetPasswordScreen(
             
             if (confirmPassword.isNotEmpty() && confirmPassword != newPassword) {
                 Text(
-                    text = "Passwords do not match",
+                    text = tr("passwords_no_match"),
                     fontSize = 12.sp,
                     color = Color(0xFFE50914)
                 )
@@ -197,7 +197,7 @@ fun ResetPasswordScreen(
                          newPassword == confirmPassword
             ) {
                 Text(
-                    text = "Reset Password",
+                    text = tr("reset_password"),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold
                 )

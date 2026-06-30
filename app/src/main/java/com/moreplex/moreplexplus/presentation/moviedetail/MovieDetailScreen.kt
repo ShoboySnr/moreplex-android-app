@@ -137,7 +137,7 @@ fun MovieDetailScreen(
                         containerColor = Color(0xFFE50914)
                     )
                 ) {
-                    Text("Go Back")
+                    Text(tr("go_back"))
                 }
             }
         }
@@ -194,7 +194,7 @@ private fun MovieDetailContent(
             ) {
                 Icon(
                     imageVector = Icons.Default.ArrowBack,
-                    contentDescription = "Back",
+                    contentDescription = tr("back"),
                     tint = Color.White,
                     modifier = Modifier.size(28.dp)
                 )
@@ -627,7 +627,7 @@ private fun TrailerPlayer(
 private fun TopCastSection(crew: List<Any>) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = "Top Cast",
+            text = tr("top_cast"),
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
             color = Color.White,
@@ -665,7 +665,7 @@ private fun CastMemberCard() {
         }
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "Cast Member",
+            text = tr("cast_member"),
             fontSize = 12.sp,
             color = Color.White,
             maxLines = 2,
@@ -687,7 +687,7 @@ private fun EpisodesSection(
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = "Episodes",
+            text = tr("episodes"),
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
             color = Color.White,
@@ -745,7 +745,7 @@ private fun EpisodesSection(
             }
             episodes.isEmpty() && !isLoadingSeasons -> {
                 Text(
-                    text = "No episodes available",
+                    text = tr("no_episodes"),
                     fontSize = 14.sp,
                     color = Color.Gray,
                     modifier = Modifier.padding(horizontal = 16.dp)
@@ -807,7 +807,7 @@ private fun EpisodeItem(
             ) {
                 Icon(
                     imageVector = Icons.Default.PlayArrow,
-                    contentDescription = "Play",
+                    contentDescription = tr("play"),
                     tint = Color.White,
                     modifier = Modifier.size(20.dp)
                 )

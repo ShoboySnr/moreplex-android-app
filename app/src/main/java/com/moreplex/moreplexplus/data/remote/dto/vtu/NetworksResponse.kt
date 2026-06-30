@@ -1,4 +1,4 @@
-package com.moreplex.moreplexplus.data.remote.dto.vtpass
+package com.moreplex.moreplexplus.data.remote.dto.vtu
 
 import com.google.gson.annotations.SerializedName
 

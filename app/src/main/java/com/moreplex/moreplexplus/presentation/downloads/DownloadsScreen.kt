@@ -59,7 +59,7 @@ fun DownloadsScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Downloads",
+                text = tr("downloads"),
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color.White
@@ -109,13 +109,13 @@ fun DownloadsScreen(
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
-                            text = "No downloads yet",
+                            text = tr("no_downloads_yet"),
                             color = Color.Gray,
                             fontSize = 16.sp
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "Download movies to watch offline",
+                            text = tr("download_movies_offline"),
                             color = Color.Gray.copy(alpha = 0.7f),
                             fontSize = 13.sp
                         )
@@ -233,7 +233,7 @@ private fun DownloadItem(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.PlayArrow,
-                                    contentDescription = "Play",
+                                    contentDescription = tr("play"),
                                     tint = Color.White,
                                     modifier = Modifier.size(28.dp)
                                 )
@@ -297,21 +297,21 @@ private fun DownloadItem(
                     }
                     download.status == DownloadStatus.COMPLETED && !download.isExpired -> {
                         Text(
-                            text = "Ready to watch",
+                            text = tr("ready_to_watch"),
                             fontSize = 11.sp,
                             color = Color(0xFF4CAF50)
                         )
                     }
                     download.isExpired || download.status == DownloadStatus.EXPIRED -> {
                         Text(
-                            text = "Expired",
+                            text = tr("expired"),
                             fontSize = 11.sp,
                             color = Color.Gray
                         )
                     }
                     download.status == DownloadStatus.FAILED -> {
                         Text(
-                            text = "Download failed",
+                            text = tr("download_failed"),
                             fontSize = 11.sp,
                             color = Color(0xFFE50914)
                         )
@@ -326,7 +326,7 @@ private fun DownloadItem(
                         CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp, color = Color(0xFFE50914))
                     } else {
                         IconButton(onClick = onPlay, modifier = Modifier.size(36.dp)) {
-                            Icon(imageVector = Icons.Default.PlayArrow, contentDescription = "Play", tint = Color(0xFFE50914), modifier = Modifier.size(22.dp))
+                            Icon(imageVector = Icons.Default.PlayArrow, contentDescription = tr("play"), tint = Color(0xFFE50914), modifier = Modifier.size(22.dp))
                         }
                     }
                 }
@@ -343,7 +343,7 @@ private fun DownloadItem(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Delete,
-                            contentDescription = "Delete",
+                            contentDescription = tr("delete"),
                             tint = Color.Gray,
                             modifier = Modifier.size(20.dp)
                         )

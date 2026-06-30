@@ -69,7 +69,7 @@ fun LocalMoviesScreen(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("back"), tint = Color.White)
                 }
                 Spacer(Modifier.width(4.dp))
                 Text(tr("play_offline"), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
@@ -112,7 +112,7 @@ fun LocalMoviesScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(Icons.Default.FolderOpen, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(64.dp))
                         Spacer(Modifier.height(16.dp))
-                        Text("No offline movies", color = Color.Gray, fontSize = 16.sp)
+                        Text(tr("no_offline_movies"), color = Color.Gray, fontSize = 16.sp)
                         Spacer(Modifier.height(8.dp))
                         Text(
                             "Select the folder on your device that contains your offline movies.",
@@ -172,7 +172,7 @@ private fun LocalMovieCard(movie: LocalMovie, preparing: Boolean, onClick: () ->
                     modifier = Modifier.size(36.dp).background(Color.Black.copy(alpha = 0.5f), androidx.compose.foundation.shape.CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Default.PlayArrow, contentDescription = "Play", tint = Color.White, modifier = Modifier.size(22.dp))
+                    Icon(Icons.Default.PlayArrow, contentDescription = tr("play"), tint = Color.White, modifier = Modifier.size(22.dp))
                 }
             }
         }

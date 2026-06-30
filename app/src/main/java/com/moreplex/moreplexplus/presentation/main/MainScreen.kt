@@ -1,5 +1,7 @@
 package com.moreplex.moreplexplus.presentation.main
 
+import com.moreplex.moreplexplus.core.i18n.tr
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -30,6 +32,7 @@ import com.moreplex.moreplexplus.presentation.airtime.AirtimeModuleScreen
 import com.moreplex.moreplexplus.presentation.data.DataModuleScreen
 import com.moreplex.moreplexplus.presentation.learn.LearnScreen
 import com.moreplex.moreplexplus.presentation.electricity.ElectricityModuleScreen
+import com.moreplex.moreplexplus.presentation.fundwallet.FundWalletScreen
 import com.moreplex.moreplexplus.presentation.profile.MyProfileScreen
 import com.moreplex.moreplexplus.presentation.more.SubscriptionsScreen
 import com.moreplex.moreplexplus.presentation.services.ServicesScreen
@@ -217,6 +220,9 @@ fun MainNavHost(
                 onTransactionHistoryClick = {
                     navController.navigate("transaction_history")
                 },
+                onFundWalletClick = {
+                    navController.navigate("fund_wallet")
+                },
                 onModuleClick = { moduleType ->
                     // Subscriber-only content modules redirect non-subscribers to the plan screen.
                     val subscriberOnlyModules = setOf(ModuleType.MOVIES, ModuleType.OFFLINE_MOVIES, ModuleType.LIVE_TV, ModuleType.LEARN)
@@ -230,6 +236,7 @@ fun MainNavHost(
                         ModuleType.OFFLINE_MOVIES -> onNavigateToMenuItem("offline_movies")
                         ModuleType.LIVE_TV -> navController.navigate("live_tv")
                         ModuleType.LEARN -> navController.navigate("learn")
+                        ModuleType.FUND_WALLET -> navController.navigate("fund_wallet")
                         ModuleType.AIRTIME -> navController.navigate("airtime_module/none")
                         ModuleType.DATA -> navController.navigate("data_module/none")
                         ModuleType.ELECTRICITY -> navController.navigate("electricity_module")
@@ -287,7 +294,7 @@ fun MainNavHost(
                 } catch (_: Exception) { }
             }
             Box(modifier = Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-                Text("Opening Dish TV…", color = Color.White)
+                Text(tr("opening_dish_tv"), color = Color.White)
             }
         }
 
@@ -304,7 +311,8 @@ fun MainNavHost(
                         popUpTo(MainNavItem.Home.route) { inclusive = false }
                         launchSingleTop = true
                     }
-                }
+                },
+                onNavigateToAllMovies = { onNavigateToMenuItem("all_movies") }
             )
         }
 
@@ -333,14 +341,31 @@ fun MainNavHost(
             )
         }
 
-        // Transaction History - accessed from the Dashboard header
-        composable("transaction_history") {
+        composable(
+            route = "transaction_history?type={type}",
+            arguments = listOf(navArgument("type") {
+                type = NavType.StringType; nullable = true; defaultValue = null
+            })
+        ) { backStackEntry ->
             com.moreplex.moreplexplus.presentation.transactions.TransactionHistoryScreen(
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                preSelectedType = backStackEntry.arguments?.getString("type")
             )
         }
 
         // Airtime Module - accessed from Dashboard with optional pre-selected network
+        // Fund Wallet Module
+        composable(route = "fund_wallet") {
+            FundWalletScreen(
+                onNavigateBack = {
+                    navController.navigate(MainNavItem.Home.route) {
+                        popUpTo(MainNavItem.Home.route) { inclusive = false }
+                    }
+                },
+                onViewHistory = { navController.navigate("transaction_history?type=wallet") }
+            )
+        }
+
         composable(
             route = "airtime_module/{networkId}",
             arguments = listOf(navArgument("networkId") { type = NavType.StringType })
@@ -352,10 +377,11 @@ fun MainNavHost(
                     navController.navigate(MainNavItem.Home.route) {
                         popUpTo(MainNavItem.Home.route) { inclusive = false }
                     }
-                }
+                },
+                onViewHistory = { navController.navigate("transaction_history?type=airtime") }
             )
         }
-        
+
         // Electricity Module
         composable(route = "electricity_module") {
             ElectricityModuleScreen(
@@ -363,7 +389,8 @@ fun MainNavHost(
                     navController.navigate(MainNavItem.Home.route) {
                         popUpTo(MainNavItem.Home.route) { inclusive = false }
                     }
-                }
+                },
+                onViewHistory = { navController.navigate("transaction_history?type=electricity") }
             )
         }
 
@@ -379,7 +406,8 @@ fun MainNavHost(
                     navController.navigate(MainNavItem.Home.route) {
                         popUpTo(MainNavItem.Home.route) { inclusive = false }
                     }
-                }
+                },
+                onViewHistory = { navController.navigate("transaction_history?type=data") }
             )
         }
         

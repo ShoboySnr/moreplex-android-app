@@ -291,44 +291,13 @@ class AuthRepositoryImpl @Inject constructor(
         }
     }
     
-    override suspend fun verifyEmail(email: String, token: String): Flow<Resource<User>> = flow {
+    override suspend fun sendVerificationLink(email: String): Flow<Resource<Unit>> = flow {
         emit(Resource.Loading())
-        
         try {
             val locale = preferencesManager.locale.first()
-            val response = api.verifyEmail(
-                locale = locale,
-                request = mapOf("email" to email, "token" to token)
-            )
-            
-            if (response.isSuccessful && response.body() != null) {
-                val authResponse = response.body()!!
-                
-                if (authResponse.status.contains("success", ignoreCase = true)) {
-                    val user = User(
-                        id = authResponse.message.user.id,
-                        name = authResponse.message.user.name,
-                        email = authResponse.message.user.email,
-                        country = authResponse.message.user.country,
-                        emailVerifiedAt = authResponse.message.user.emailVerifiedAt,
-                        subscription = authResponse.message.user.subscription?.let {
-                            Subscription(
-                                id = it.id,
-                                packageName = it.packageName ?: "Unknown Package",
-                                period = it.period ?: "Monthly",
-                                amount = it.amount ?: "0.00",
-                                status = it.status,
-                                startDate = it.startDate,
-                                endDate = it.endDate,
-                                paymentProvider = it.paymentProvider,
-                                createdAt = it.createdAt ?: ""
-                            )
-                        }
-                    )
-                    emit(Resource.Success(user))
-                } else {
-                    emit(Resource.Error(authResponse.status))
-                }
+            val response = api.sendVerificationLink(locale, mapOf("email" to email))
+            if (response.isSuccessful) {
+                emit(Resource.Success(Unit))
             } else {
                 emit(Resource.Error(response.message() ?: Constants.ErrorMessages.UNKNOWN_ERROR))
             }
@@ -340,49 +309,15 @@ class AuthRepositoryImpl @Inject constructor(
             emit(Resource.Error(e.localizedMessage ?: Constants.ErrorMessages.UNKNOWN_ERROR))
         }
     }
-    
+
     override suspend fun checkEmailVerification(id: Int, key: String): Flow<Resource<User>> = flow {
         emit(Resource.Loading())
-        
         try {
             val locale = preferencesManager.locale.first()
-            val response = api.checkEmailVerification(
-                id = id,
-                key = key,
-                locale = locale
-            )
-            
-            if (response.isSuccessful && response.body() != null) {
-                val authResponse = response.body()!!
-                
-                if (authResponse.status.contains("success", ignoreCase = true)) {
-                    val user = User(
-                        id = authResponse.message.user.id,
-                        name = authResponse.message.user.name,
-                        email = authResponse.message.user.email,
-                        country = authResponse.message.user.country,
-                        emailVerifiedAt = authResponse.message.user.emailVerifiedAt,
-                        subscription = authResponse.message.user.subscription?.let {
-                            Subscription(
-                                id = it.id,
-                                packageName = it.packageName ?: "Unknown Package",
-                                period = it.period ?: "Monthly",
-                                amount = it.amount ?: "0.00",
-                                status = it.status,
-                                startDate = it.startDate,
-                                endDate = it.endDate,
-                                paymentProvider = it.paymentProvider,
-                                createdAt = it.createdAt ?: ""
-                            )
-                        }
-                    )
-                    emit(Resource.Success(user))
-                } else {
-                    emit(Resource.Error(authResponse.status))
-                }
-            } else {
-                emit(Resource.Error(response.message() ?: Constants.ErrorMessages.UNKNOWN_ERROR))
-            }
+            // Opening the signed link marks the email verified server-side; the body shape
+            // differs from AuthResponse, so we ignore it and re-fetch the refreshed user.
+            api.checkEmailVerification(id = id, key = key, locale = locale)
+            emit(getCurrentUser().first { it !is Resource.Loading })
         } catch (e: HttpException) {
             emit(Resource.Error(e.localizedMessage ?: Constants.ErrorMessages.SERVER_ERROR))
         } catch (e: IOException) {

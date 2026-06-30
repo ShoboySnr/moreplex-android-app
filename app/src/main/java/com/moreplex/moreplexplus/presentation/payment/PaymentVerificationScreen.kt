@@ -1,5 +1,7 @@
 package com.moreplex.moreplexplus.presentation.payment
 
+import com.moreplex.moreplexplus.core.i18n.tr
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -56,7 +58,7 @@ fun PaymentVerificationScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Image(
-                        painter = painterResource(id = R.drawable.moreplexplus_logo),
+                        painter = painterResource(id = R.drawable.moreplex_logo),
                         contentDescription = "Moreplex Logo",
                         modifier = Modifier
                             .fillMaxWidth(0.4f)
@@ -133,7 +135,7 @@ fun PaymentVerificationScreen(
                             shape = RoundedCornerShape(8.dp)
                         ) {
                             Text(
-                                text = "Logout",
+                                text = tr("logout"),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium
                             )
@@ -163,7 +165,7 @@ fun PaymentVerificationScreen(
                     )
                     Spacer(modifier = Modifier.height(24.dp))
                     Text(
-                        text = "Verifying your payment...",
+                        text = tr("verifying_payment"),
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Medium,
                         color = Color.White,
@@ -171,7 +173,7 @@ fun PaymentVerificationScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Please wait while we confirm your transaction",
+                        text = tr("confirming_transaction"),
                         fontSize = 14.sp,
                         color = Color(0xFF9CA3AF),
                         textAlign = TextAlign.Center
@@ -187,13 +189,13 @@ fun PaymentVerificationScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Default.CheckCircle,
-                        contentDescription = "Success",
+                        contentDescription = tr("success"),
                         tint = Color(0xFF10B981),
                         modifier = Modifier.size(80.dp)
                     )
                     Spacer(modifier = Modifier.height(24.dp))
                     Text(
-                        text = "Payment Successful!",
+                        text = tr("payment_successful"),
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
@@ -221,7 +223,7 @@ fun PaymentVerificationScreen(
                         )
                     ) {
                         Text(
-                            text = "Continue to Home",
+                            text = tr("continue_to_home"),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -237,13 +239,13 @@ fun PaymentVerificationScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Error,
-                        contentDescription = "Error",
+                        contentDescription = tr("error"),
                         tint = Color(0xFFEF4444),
                         modifier = Modifier.size(80.dp)
                     )
                     Spacer(modifier = Modifier.height(24.dp))
                     Text(
-                        text = "Payment Verification Failed",
+                        text = tr("payment_verification_failed"),
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
@@ -278,7 +280,7 @@ fun PaymentVerificationScreen(
                             )
                         ) {
                             Text(
-                                text = "Retry",
+                                text = tr("retry"),
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -295,7 +297,7 @@ fun PaymentVerificationScreen(
                             )
                         ) {
                             Text(
-                                text = "Back to Home",
+                                text = tr("back_to_home"),
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold
                             )

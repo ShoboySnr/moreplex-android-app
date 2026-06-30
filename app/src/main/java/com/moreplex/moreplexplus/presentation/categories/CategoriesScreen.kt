@@ -1,5 +1,7 @@
 package com.moreplex.moreplexplus.presentation.categories
 
+import com.moreplex.moreplexplus.core.i18n.tr
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -52,7 +54,7 @@ fun CategoriesScreen(
                     verticalArrangement = Arrangement.Center
                 ) {
                     Text(
-                        text = uiState.error ?: "An error occurred",
+                        text = uiState.error?.let { tr(it) } ?: tr("an_error_occurred"),
                         color = Color.Red,
                         fontSize = 16.sp
                     )
@@ -64,7 +66,7 @@ fun CategoriesScreen(
                             contentColor = Color.White
                         )
                     ) {
-                        Text("Retry", color = androidx.compose.ui.graphics.Color.White)
+                        Text(tr("retry"), color = androidx.compose.ui.graphics.Color.White)
                     }
                 }
             }

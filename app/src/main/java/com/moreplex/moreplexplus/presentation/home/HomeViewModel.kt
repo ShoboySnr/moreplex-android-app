@@ -370,7 +370,7 @@ class HomeViewModel @Inject constructor(
         CATEGORY_SLUGS.mapIndexed { index, slug ->
             launch {
                 try {
-                    getCategoryMoviesUseCase(slug, 1).collect { result ->
+                    getCategoryMoviesUseCase(slug, 1, perPage = 10).collect { result ->
                         if (result is Resource.Success) {
                             val movies = result.data?.movies ?: emptyList()
                             if (movies.isNotEmpty()) {
@@ -380,7 +380,8 @@ class HomeViewModel @Inject constructor(
                                         it.replaceFirstChar { c -> c.uppercase() }
                                     },
                                     slug = slug,
-                                    movies = movies
+                                    movies = movies,
+                                    hasMore = result.data?.hasMore ?: false
                                 )
                                 // Emit progressively in fixed order as each call lands
                                 _uiState.update { it.copy(categories = results.filterNotNull()) }

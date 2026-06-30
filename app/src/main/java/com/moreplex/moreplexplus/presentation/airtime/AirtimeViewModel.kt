@@ -2,12 +2,17 @@ package com.moreplex.moreplexplus.presentation.airtime
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.moreplex.moreplexplus.core.util.MobileMoneyProvider
+import com.moreplex.moreplexplus.core.util.PawaPay
 import com.moreplex.moreplexplus.core.util.PaymentMethod
 import com.moreplex.moreplexplus.core.util.PaymentMethods
 import com.moreplex.moreplexplus.data.local.preferences.PreferencesManager
 import com.moreplex.moreplexplus.data.remote.api.MoreplexApiService
 import com.moreplex.moreplexplus.data.remote.dto.payment.CryptoInvoiceRequest
-import com.moreplex.moreplexplus.data.remote.dto.vtpass.AirtimePurchaseRequest
+import com.moreplex.moreplexplus.data.remote.dto.vtu.AirtimePurchaseRequest
+import com.moreplex.moreplexplus.data.remote.dto.vtu.VtuPawaPayRequest
+import com.moreplex.moreplexplus.data.remote.dto.vtu.VtuPayPalRequest
+import com.moreplex.moreplexplus.presentation.payment.MobileMoneyStatus
 import com.moreplex.moreplexplus.presentation.selectplan.OPayLaunchParams
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,7 +37,12 @@ data class AirtimeUiState(
     val methods: List<PaymentMethod> = PaymentMethods.vtu,
     val cryptoInvoiceUrl: String? = null,
     val pendingAmount: Double = 0.0,
-    val userCountry: String = ""
+    val userCountry: String = "",
+    val showMobileMoneyModal: Boolean = false,
+    val mobileMoneyProviders: List<MobileMoneyProvider> = emptyList(),
+    val mobileMoneyStatus: MobileMoneyStatus = MobileMoneyStatus.IDLE,
+    val mobileMoneyMessage: String? = null,
+    val detailTransaction: com.moreplex.moreplexplus.data.remote.dto.transaction.TransactionDto? = null
 )
 
 @HiltViewModel
@@ -81,19 +91,20 @@ class AirtimeViewModel @Inject constructor(
                                 requestId = requestId,
                                 showMethodPicker = true,
                                 pendingAmount = amount.toDouble(),
-                                userCountry = userCountry
+                                userCountry = userCountry,
+                                methods = PaymentMethods.forVtu(userCountry)
                             )
                         }
                     } else {
-                        _uiState.update { it.copy(isLoading = false, error = body.message ?: "Missing payment reference") }
+                        _uiState.update { it.copy(isLoading = false, error = body.message ?: "missing_payment_reference") }
                     }
                 } else {
                     _uiState.update {
-                        it.copy(isLoading = false, error = body?.message ?: "Failed to initiate payment")
+                        it.copy(isLoading = false, error = body?.message ?: "payment_init_failed")
                     }
                 }
             } catch (e: Exception) {
-                _uiState.update { it.copy(isLoading = false, error = e.message ?: "An error occurred") }
+                _uiState.update { it.copy(isLoading = false, error = e.message ?: "an_error_occurred") }
             }
         }
     }
@@ -106,20 +117,113 @@ class AirtimeViewModel @Inject constructor(
         _uiState.update { it.copy(showMethodPicker = false) }
         when (method) {
             PaymentMethod.CRYPTO -> payCrypto()
-            else -> _uiState.update {
-                it.copy(
-                    oPayLaunchParams = OPayLaunchParams(
-                        reference = pendingPaymentRef ?: return,
-                        amountKobo = pendingAmount.toLong() * 100L,
-                        productName = "Airtime - $pendingNetwork",
-                        userId = pendingUserId,
-                        userName = "",
-                        userPhone = pendingUserPhone,
-                        userEmail = pendingUserEmail
-                    )
-                )
+            PaymentMethod.MOBILE_MONEY -> openMobileMoney()
+            else -> {
+                val isNigeria = _uiState.value.userCountry.trim().lowercase() in listOf("nigeria", "ng")
+                if (isNigeria) payWithOPay() else payWithPayPal()
             }
         }
+    }
+
+    private fun payWithOPay() {
+        _uiState.update {
+            it.copy(
+                oPayLaunchParams = OPayLaunchParams(
+                    reference = pendingPaymentRef ?: return,
+                    amountKobo = pendingAmount.toLong() * 100L,
+                    productName = "Airtime - $pendingNetwork",
+                    userId = pendingUserId,
+                    userName = "",
+                    userPhone = pendingUserPhone,
+                    userEmail = pendingUserEmail
+                )
+            )
+        }
+    }
+
+    private fun payWithPayPal() {
+        val rid = _uiState.value.requestId ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true) }
+            try {
+                val response = api.createPayPalVtuPayment(
+                    VtuPayPalRequest(
+                        reference = rid,
+                        amount = pendingAmount.toDouble(),
+                        description = "Airtime - $pendingNetwork",
+                        returnUrl = "moreplexplus://payment/success",
+                        cancelUrl = "moreplexplus://payment/cancel"
+                    )
+                )
+                val url = response.body()?.data?.approvalUrl
+                if (response.isSuccessful && !url.isNullOrBlank()) {
+                    _uiState.update { it.copy(isLoading = false, cryptoInvoiceUrl = url) }
+                } else {
+                    _uiState.update { it.copy(isLoading = false, error = "paypal_create_failed") }
+                }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(isLoading = false, error = e.message ?: "an_error_occurred") }
+            }
+        }
+    }
+
+    private fun openMobileMoney() {
+        _uiState.update {
+            it.copy(
+                showMobileMoneyModal = true,
+                mobileMoneyProviders = PawaPay.providersFor(it.userCountry),
+                mobileMoneyStatus = MobileMoneyStatus.IDLE,
+                mobileMoneyMessage = null
+            )
+        }
+    }
+
+    fun dismissMobileMoney() {
+        _uiState.update { it.copy(showMobileMoneyModal = false, mobileMoneyStatus = MobileMoneyStatus.IDLE, mobileMoneyMessage = null) }
+    }
+
+    fun submitMobileMoney(phoneNumber: String, provider: String) {
+        val rid = _uiState.value.requestId ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(mobileMoneyStatus = MobileMoneyStatus.SUBMITTING) }
+            try {
+                val response = api.createPawaPayVtuDeposit(
+                    VtuPawaPayRequest(
+                        reference = rid,
+                        amount = pendingAmount.toDouble(),
+                        phoneNumber = phoneNumber,
+                        provider = provider,
+                        country = _uiState.value.userCountry,
+                        description = "Airtime - $pendingNetwork"
+                    )
+                )
+                val depositId = response.body()?.data?.depositId
+                if (response.isSuccessful && !depositId.isNullOrBlank()) {
+                    _uiState.update { it.copy(mobileMoneyStatus = MobileMoneyStatus.WAITING) }
+                    pollMobileMoney(rid)
+                } else {
+                    _uiState.update { it.copy(mobileMoneyStatus = MobileMoneyStatus.FAILED, mobileMoneyMessage = "payment_create_failed") }
+                }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(mobileMoneyStatus = MobileMoneyStatus.FAILED, mobileMoneyMessage = e.message ?: "an_error_occurred") }
+            }
+        }
+    }
+
+    private suspend fun pollMobileMoney(rid: String) {
+        repeat(30) {
+            try {
+                val resp = api.verifyAirtime(rid)
+                if (resp.isSuccessful && resp.body()?.success == true) {
+                    _uiState.update { it.copy(showMobileMoneyModal = false, mobileMoneyStatus = MobileMoneyStatus.SUCCESS, delivered = true) }
+                    fetchDetail(rid)
+                    return
+                }
+            } catch (_: Exception) { }
+            kotlinx.coroutines.delay(3000)
+        }
+        _uiState.update { it.copy(showMobileMoneyModal = false, mobileMoneyStatus = MobileMoneyStatus.TIMEOUT, delivered = true, deliveryPending = true) }
+        fetchDetail(rid)
     }
 
     private fun payCrypto() {
@@ -140,10 +244,10 @@ class AirtimeViewModel @Inject constructor(
                 if (response.isSuccessful && !url.isNullOrBlank()) {
                     _uiState.update { it.copy(isLoading = false, cryptoInvoiceUrl = url) }
                 } else {
-                    _uiState.update { it.copy(isLoading = false, error = "Failed to create crypto invoice") }
+                    _uiState.update { it.copy(isLoading = false, error = "crypto_invoice_failed") }
                 }
             } catch (e: Exception) {
-                _uiState.update { it.copy(isLoading = false, error = e.message ?: "An error occurred") }
+                _uiState.update { it.copy(isLoading = false, error = e.message ?: "an_error_occurred") }
             }
         }
     }
@@ -166,6 +270,7 @@ class AirtimeViewModel @Inject constructor(
                     val resp = api.verifyAirtime(rid)
                     if (resp.isSuccessful && resp.body()?.success == true) {
                         _uiState.update { it.copy(isDelivering = false, delivered = true) }
+                        fetchDetail(rid)
                         return@launch
                     }
                     // Check for vtpass_failed status - payment successful but delivery failed
@@ -174,7 +279,7 @@ class AirtimeViewModel @Inject constructor(
                             it.copy(
                                 isDelivering = false,
                                 delivered = false,
-                                deliveryError = resp.body()?.message ?: "Payment successful but airtime delivery failed. Please contact support."
+                                deliveryError = resp.body()?.message ?: "delivery_failed_contact_support"
                             )
                         }
                         return@launch
@@ -184,6 +289,18 @@ class AirtimeViewModel @Inject constructor(
             }
             // Payment went through but delivery is still processing — the webhook will finalize it.
             _uiState.update { it.copy(isDelivering = false, delivered = true, deliveryPending = true) }
+            fetchDetail(rid)
+        }
+    }
+
+    private fun fetchDetail(requestId: String) {
+        viewModelScope.launch {
+            try {
+                val r = api.getTransaction(requestId)
+                if (r.isSuccessful) {
+                    r.body()?.data?.let { tx -> _uiState.update { it.copy(detailTransaction = tx) } }
+                }
+            } catch (_: Exception) { }
         }
     }
 
@@ -192,7 +309,7 @@ class AirtimeViewModel @Inject constructor(
     }
 
     fun clearDelivery() {
-        _uiState.update { it.copy(isDelivering = false, delivered = false, deliveryPending = false, deliveryError = null, requestId = null) }
+        _uiState.update { it.copy(isDelivering = false, delivered = false, deliveryPending = false, deliveryError = null, requestId = null, detailTransaction = null) }
     }
 
     fun clearError() {

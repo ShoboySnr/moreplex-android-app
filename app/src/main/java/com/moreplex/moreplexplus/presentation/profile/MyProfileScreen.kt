@@ -1,5 +1,7 @@
 package com.moreplex.moreplexplus.presentation.profile
 
+import com.moreplex.moreplexplus.core.i18n.tr
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -23,7 +25,6 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.rememberAsyncImagePainter
 
-// Profile menu item — navigates to a real registered route, or runs an action (logout).
 data class ProfileMenuItem(
     val title: String,
     val route: String? = null,
@@ -47,7 +48,6 @@ fun MyProfileScreen(
             ProfileMenuItem("My List", route = "my_list"),
             ProfileMenuItem("Security", route = "security"),
             ProfileMenuItem("Contact Us", route = "contact_us"),
-            ProfileMenuItem("Switch Profile", route = "switch_profile"),
             ProfileMenuItem("Logout", action = onLogout, destructive = true)
         )
     }
@@ -60,7 +60,8 @@ fun MyProfileScreen(
         ProfileHeader(
             userName = state.userName,
             userEmail = state.userEmail,
-            profilePicture = state.profilePicture
+            profilePicture = state.profilePicture,
+            onSwitchProfile = { onNavigateToMenuItem("switch_profile") }
         )
 
         LazyColumn(
@@ -78,7 +79,7 @@ fun MyProfileScreen(
 }
 
 @Composable
-private fun ProfileHeader(userName: String, userEmail: String, profilePicture: String?) {
+private fun ProfileHeader(userName: String, userEmail: String, profilePicture: String?, onSwitchProfile: () -> Unit = {}) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -108,6 +109,14 @@ private fun ProfileHeader(userName: String, userEmail: String, profilePicture: S
         }
         Spacer(modifier = Modifier.width(14.dp))
         Text(userName.ifBlank { "User" }, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        Spacer(modifier = Modifier.weight(1f))
+        Text(
+            text = tr("switch_profile"),
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = Color(0xFFE50914),
+            modifier = Modifier.clickable(onClick = onSwitchProfile)
+        )
     }
 }
 

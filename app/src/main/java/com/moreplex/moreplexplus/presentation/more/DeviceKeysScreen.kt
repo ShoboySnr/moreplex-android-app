@@ -36,7 +36,7 @@ fun DeviceKeysScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Device Keys",
+                        text = tr("device_keys"),
                         color = Color.White,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold
@@ -46,7 +46,7 @@ fun DeviceKeysScreen(
                     IconButton(onClick = onBackClick) {
                         Icon(
                             imageVector = Icons.Default.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = tr("back"),
                             tint = Color.White
                         )
                     }
@@ -67,7 +67,7 @@ fun DeviceKeysScreen(
             ) {
                 Icon(
                     imageVector = Icons.Default.Add,
-                    contentDescription = "Generate Key",
+                    contentDescription = tr("generate_key"),
                     tint = Color.White
                 )
             }
@@ -120,7 +120,7 @@ fun DeviceKeysScreen(
                     ) {
                         item {
                             InfoCard(
-                                text = "Device keys allow you to activate Moreplex on smart TVs and other devices. Generate a key and enter it on your device."
+                                text = tr("device_keys_description")
                             )
                         }
                         
@@ -200,7 +200,7 @@ private fun DeviceKeyCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Created",
+                        text = tr("created"),
                         fontSize = 12.sp,
                         color = Color.Gray
                     )
@@ -214,12 +214,12 @@ private fun DeviceKeyCard(
                 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Expires",
+                        text = tr("expires"),
                         fontSize = 12.sp,
                         color = Color.Gray
                     )
                     Text(
-                        text = deviceKey.expiresAt ?: "Never",
+                        text = deviceKey.expiresAt ?: tr("never"),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Color.White
@@ -248,7 +248,7 @@ private fun DeviceKeyCard(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Revoke Key",
+                    text = tr("revoke_key"),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold
                 )

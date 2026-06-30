@@ -328,7 +328,7 @@ private fun ErrorPlayer(
                     contentColor = Color.White
                 )
             ) {
-                Text("Retry", color = androidx.compose.ui.graphics.Color.White)
+                Text(tr("retry"), color = androidx.compose.ui.graphics.Color.White)
             }
         }
     }

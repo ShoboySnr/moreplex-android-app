@@ -60,7 +60,18 @@ class LocalizationManager @Inject constructor(
         return parsed
     }
 
-    fun load(locale: String): Localizer = Localizer(loadJson(locale), loadJson("en"))
+    @Volatile
+    var current: Localizer = Localizer.EMPTY
+        private set
+
+    fun load(locale: String): Localizer {
+        val localizer = Localizer(loadJson(locale), loadJson("en"))
+        current = localizer
+        return localizer
+    }
+
+    /** Resolve a key outside composition (e.g. in ViewModels) using the active locale. */
+    fun tr(key: String): String = current.t(key)
 }
 
 /** Provides the active Localizer down the Compose tree. */

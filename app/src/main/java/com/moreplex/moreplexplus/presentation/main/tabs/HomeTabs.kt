@@ -57,6 +57,7 @@ fun HomeTab(
     onNavigateToPlayer: (String) -> Unit = {},
     onMovieDetailClick: (String) -> Unit = {},
     onBackToDashboard: (() -> Unit)? = null,
+    onNavigateToAllMovies: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -111,11 +112,15 @@ fun HomeTab(
                     onClick = { onBackToDashboard() },
                     modifier = Modifier.size(40.dp)
                 ) {
-                    Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White, modifier = Modifier.size(24.dp))
+                    Icon(Icons.Default.ArrowBack, contentDescription = tr("back"), tint = Color.White, modifier = Modifier.size(24.dp))
                 }
                 Spacer(modifier = Modifier.width(4.dp))
             }
             Text(tr("movies"), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Spacer(modifier = Modifier.weight(1f))
+            androidx.compose.material3.TextButton(onClick = onNavigateToAllMovies) {
+                Text(tr("all_movies"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFE50914))
+            }
         }
 
     Column(
@@ -254,6 +259,7 @@ fun HomeTab(
                             onSeeMoreClick = {
                                 onNavigateToCategory(category.slug, category.name)
                             },
+                            showSeeMore = category.hasMore,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -287,7 +293,7 @@ fun HomeTab(
                         contentColor = Color.White
                     )
                 ) {
-                    Text("Retry", color = androidx.compose.ui.graphics.Color.White)
+                    Text(tr("retry"), color = androidx.compose.ui.graphics.Color.White)
                 }
             }
         }

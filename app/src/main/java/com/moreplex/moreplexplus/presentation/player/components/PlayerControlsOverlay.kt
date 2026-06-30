@@ -1,5 +1,7 @@
 package com.moreplex.moreplexplus.presentation.player.components
 
+import com.moreplex.moreplexplus.core.i18n.tr
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -161,7 +163,7 @@ fun PlayerControlsOverlay(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Replay10,
-                                contentDescription = "Rewind 10s",
+                                contentDescription = tr("rewind_10s"),
                                 tint = Color.White,
                                 modifier = Modifier.size(28.dp)
                             )
@@ -177,7 +179,7 @@ fun PlayerControlsOverlay(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Forward10,
-                                contentDescription = "Forward 10s",
+                                contentDescription = tr("forward_10s"),
                                 tint = Color.White,
                                 modifier = Modifier.size(28.dp)
                             )
@@ -222,7 +224,7 @@ fun PlayerControlsOverlay(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.ClosedCaption,
-                                    contentDescription = "Subtitles",
+                                    contentDescription = tr("subtitles"),
                                     tint = Color.White,
                                     modifier = Modifier.size(24.dp)
                                 )
@@ -252,7 +254,7 @@ fun PlayerControlsOverlay(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Language,
-                                    contentDescription = "Audio",
+                                    contentDescription = tr("audio"),
                                     tint = Color.White,
                                     modifier = Modifier.size(24.dp)
                                 )
@@ -282,7 +284,7 @@ fun PlayerControlsOverlay(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Speed,
-                                    contentDescription = "Speed",
+                                    contentDescription = tr("speed"),
                                     tint = Color.White,
                                     modifier = Modifier.size(24.dp)
                                 )
@@ -313,7 +315,7 @@ fun PlayerControlsOverlay(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.HighQuality,
-                                    contentDescription = "Quality",
+                                    contentDescription = tr("quality"),
                                     tint = Color.White,
                                     modifier = Modifier.size(24.dp)
                                 )

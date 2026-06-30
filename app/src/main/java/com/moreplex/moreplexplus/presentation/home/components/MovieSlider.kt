@@ -223,7 +223,7 @@ fun MovieSlider(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Available Audios:",
+                                    text = "${tr("available_audios")}:",
                                     fontSize = 12.sp,
                                     color = Color.White.copy(alpha = 0.7f)
                                 )
@@ -316,7 +316,7 @@ fun MovieSlider(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Add,
-                                contentDescription = "Add to List",
+                                contentDescription = tr("add_to_list"),
                                 modifier = Modifier.size(20.dp)
                             )
                         }
