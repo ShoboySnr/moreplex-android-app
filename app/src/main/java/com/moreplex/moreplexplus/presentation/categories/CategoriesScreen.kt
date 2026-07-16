@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.categories
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moreplex.moreplexplus.core.i18n.tr
 
 import androidx.compose.foundation.background
@@ -27,7 +28,7 @@ fun CategoriesScreen(
     onMovieDetailClick: (String) -> Unit = {},
     viewModel: CategoriesViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var selectedMovie by remember { mutableStateOf<Movie?>(null) }
     var showBottomSheet by remember { mutableStateOf(false) }
 

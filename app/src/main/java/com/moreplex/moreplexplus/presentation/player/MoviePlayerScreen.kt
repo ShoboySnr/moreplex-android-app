@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.player
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moreplex.moreplexplus.core.i18n.tr
 
 import android.app.Activity
@@ -51,7 +52,7 @@ fun MoviePlayerScreen(
 ) {
     val context = LocalContext.current
     val activity = context as? Activity
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
 
     // Lock to landscape, keep the screen on, and enter immersive full-screen (hide system bars)
@@ -382,7 +383,7 @@ fun MoviePlayerContent(
         )
 
         // Watermark Overlay (anti-piracy, shows the viewer's email like the frontend)
-        val userEmail by viewModel.userEmail.collectAsState()
+        val userEmail by viewModel.userEmail.collectAsStateWithLifecycle()
         WatermarkOverlay(
             modifier = Modifier.fillMaxSize(),
             userEmail = userEmail

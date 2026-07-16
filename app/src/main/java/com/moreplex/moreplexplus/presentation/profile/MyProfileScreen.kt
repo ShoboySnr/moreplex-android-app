@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.profile
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moreplex.moreplexplus.core.i18n.tr
 
 import androidx.compose.foundation.Image
@@ -38,7 +39,7 @@ fun MyProfileScreen(
     onLogout: () -> Unit = {},
     viewModel: MyProfileViewModel = hiltViewModel()
 ) {
-    val state by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     val items = remember {
         listOf(
             ProfileMenuItem("Personal Information", route = "personal_information"),

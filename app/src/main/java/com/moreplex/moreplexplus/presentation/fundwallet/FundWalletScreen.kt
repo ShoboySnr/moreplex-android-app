@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.fundwallet
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -37,7 +38,7 @@ fun FundWalletScreen(
 ) {
     val context = LocalContext.current
     var amount by remember { mutableStateOf("") }
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     val oPayLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()

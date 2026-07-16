@@ -1,9 +1,11 @@
 package com.moreplex.moreplexplus.presentation.main.tabs
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.Button
@@ -16,7 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,8 +62,8 @@ fun HomeTab(
     onNavigateToAllMovies: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
-    val scrollState = rememberScrollState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val listState = rememberLazyListState()
     val context = androidx.compose.ui.platform.LocalContext.current
     var selectedMovie by remember { mutableStateOf<Movie?>(null) }
     var showBottomSheet by remember { mutableStateOf(false) }
@@ -81,20 +83,27 @@ fun HomeTab(
         }
     }
 
-    // Lazy load sections based on scroll position
-    LaunchedEffect(scrollState.value) {
-        // Load Coming Soon when user scrolls past hero section (~800px)
-        if (scrollState.value > 800 && !uiState.isLoadingComingSoon && uiState.comingSoonMovies.isEmpty()) {
-            viewModel.loadComingSoonSection()
-        }
-        // Load Most Watched when user scrolls further (~1500px)
-        if (scrollState.value > 1500 && !uiState.isLoadingMostWatched && uiState.mostWatchedMovies.isEmpty()) {
-            viewModel.loadMostWatchedSection()
-        }
-        // Load Categories when user scrolls even further (~2500px)
-        if (scrollState.value > 2500 && !uiState.isLoadingCategories && uiState.categories.isEmpty()) {
-            viewModel.loadCategoriesSection()
-        }
+    // Progressively fetch sections as their row scrolls into view (each section is a
+    // keyed LazyColumn item, so visibility is driven by the list layout, not pixel offsets).
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String } }
+            .collect { visibleKeys ->
+                if ((visibleKeys.contains("coming_soon") || listState.firstVisibleItemIndex > 0) &&
+                    !uiState.isLoadingComingSoon && uiState.comingSoonMovies.isEmpty()
+                ) {
+                    viewModel.loadComingSoonSection()
+                }
+                if (visibleKeys.contains("most_watched") &&
+                    !uiState.isLoadingMostWatched && uiState.mostWatchedMovies.isEmpty()
+                ) {
+                    viewModel.loadMostWatchedSection()
+                }
+                if ((visibleKeys.contains("recent") || visibleKeys.contains("categories_skeleton")) &&
+                    !uiState.isLoadingCategories && uiState.categories.isEmpty()
+                ) {
+                    viewModel.loadCategoriesSection()
+                }
+            }
     }
 
     Column(modifier = Modifier.fillMaxSize().background(Color.Black)) {
@@ -123,94 +132,128 @@ fun HomeTab(
             }
         }
 
-    Column(
+    LazyColumn(
+        state = listState,
         modifier = Modifier
-            .fillMaxSize()
+            .weight(1f)
+            .fillMaxWidth()
             .background(Color.Black)
-            .verticalScroll(scrollState)
     ) {
-        // Movie Slider (Hero Banner) - Always show loading or content
-        if (uiState.isLoadingFeatured) {
-            MovieSliderSkeleton()
-        } else if (uiState.featuredMovies.isNotEmpty()) {
-            MovieSlider(
-                movies = uiState.featuredMovies,
-                continueWatchingMovies = uiState.continueWatching.map { it.movie.slug },
-                likedMovies = uiState.likedMovies,
-                likeCounts = uiState.likeCounts,
-                modifier = Modifier.fillMaxWidth(),
-                onMovieClick = { movie ->
-                    selectedMovie = movie
-                    showBottomSheet = true
-                },
-                onWatchClick = { movie ->
-                    onNavigateToPlayer(movie.slug)
-                },
-                onMoreDetailsClick = { movie ->
-                    onMovieDetailClick(movie.slug)
-                },
-                onAddToListClick = { movie ->
-                    viewModel.addToMyList(movie)
-                },
-                onLikeClick = { movie, _ ->
-                    viewModel.toggleLike(movie)
+        // Hero banner
+        item(key = "hero") {
+            if (uiState.isLoadingFeatured) {
+                MovieSliderSkeleton()
+            } else if (uiState.featuredMovies.isNotEmpty()) {
+                val continueWatchingSlugs = remember(uiState.continueWatching) {
+                    uiState.continueWatching.map { it.movie.slug }
                 }
-            )
-        }
-        
-        // Promotional Ad Banner (matches frontend placement after hero slider)
-        if (uiState.adBanners.isNotEmpty()) {
-            AdBannerSection(
-                banner = uiState.adBanners.first(),
-                onBannerClick = { targetUrl ->
-                    val slug = extractMovieSlug(targetUrl)
-                    if (slug != null) onMovieDetailClick(slug)
-                }
-            )
-        }
-
-        // Coming Soon Section - Show skeleton, loading, or content
-        when {
-            uiState.isLoadingComingSoon -> {
-                MovieSectionSkeleton(title = tr("coming_soon"))
-            }
-            uiState.comingSoonMovies.isNotEmpty() -> {
-                MovieSection(
-                    title = tr("coming_soon"),
-                    movies = uiState.comingSoonMovies,
+                MovieSlider(
+                    movies = uiState.featuredMovies,
+                    continueWatchingMovies = continueWatchingSlugs,
+                    likedMovies = uiState.likedMovies,
+                    likeCounts = uiState.likeCounts,
+                    modifier = Modifier.fillMaxWidth(),
                     onMovieClick = { movie ->
                         selectedMovie = movie
                         showBottomSheet = true
                     },
-                    modifier = Modifier.fillMaxWidth(),
-                    showComingSoonBadge = false
+                    onWatchClick = { movie ->
+                        onNavigateToPlayer(movie.slug)
+                    },
+                    onMoreDetailsClick = { movie ->
+                        onMovieDetailClick(movie.slug)
+                    },
+                    onAddToListClick = { movie ->
+                        viewModel.addToMyList(movie)
+                    },
+                    onLikeClick = { movie, _ ->
+                        viewModel.toggleLike(movie)
+                    }
                 )
             }
-            // Loaded but empty → show nothing (no endless skeleton).
         }
-        
-        // Continue Watching Section - Always show if loading or has data
-        if (uiState.isLoadingContinueWatching) {
-            MovieSectionSkeleton(title = tr("continue_watching"))
-        } else if (uiState.continueWatching.isNotEmpty()) {
-            ContinueWatchingSection(
-                continueWatching = uiState.continueWatching,
-                onMovieClick = { continueWatching ->
-                    selectedMovie = continueWatching.movie
-                    showBottomSheet = true
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-        
-        // Most Watched Section - Show skeleton, loading, or content
-        when {
-            uiState.isLoadingMostWatched -> {
-                MovieSectionSkeleton(title = tr("most_watched_movies"))
+
+        // Promotional Ad Banner (matches frontend placement after hero slider)
+        if (uiState.adBanners.isNotEmpty()) {
+            item(key = "ad_banner") {
+                AdBannerSection(
+                    banner = uiState.adBanners.first(),
+                    onBannerClick = { targetUrl ->
+                        val slug = extractMovieSlug(targetUrl)
+                        if (slug != null) onMovieDetailClick(slug)
+                    }
+                )
             }
-            uiState.mostWatchedMovies.isNotEmpty() -> {
-                MostWatchedSection(
-                    movies = uiState.mostWatchedMovies,
+        }
+
+        // Coming Soon
+        item(key = "coming_soon") {
+            when {
+                uiState.isLoadingComingSoon -> {
+                    MovieSectionSkeleton(title = tr("coming_soon"))
+                }
+                uiState.comingSoonMovies.isNotEmpty() -> {
+                    MovieSection(
+                        title = tr("coming_soon"),
+                        movies = uiState.comingSoonMovies,
+                        onMovieClick = { movie ->
+                            selectedMovie = movie
+                            showBottomSheet = true
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        showComingSoonBadge = false
+                    )
+                }
+                // Loaded but empty → render nothing.
+            }
+        }
+
+        // Continue Watching
+        item(key = "continue_watching") {
+            if (uiState.isLoadingContinueWatching) {
+                MovieSectionSkeleton(title = tr("continue_watching"))
+            } else if (uiState.continueWatching.isNotEmpty()) {
+                ContinueWatchingSection(
+                    continueWatching = uiState.continueWatching,
+                    onMovieClick = { continueWatching ->
+                        selectedMovie = continueWatching.movie
+                        showBottomSheet = true
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+
+        // Most Watched
+        item(key = "most_watched") {
+            when {
+                uiState.isLoadingMostWatched -> {
+                    MovieSectionSkeleton(title = tr("most_watched_movies"))
+                }
+                uiState.mostWatchedMovies.isNotEmpty() -> {
+                    MostWatchedSection(
+                        movies = uiState.mostWatchedMovies,
+                        onMovieClick = { movie ->
+                            selectedMovie = movie
+                            showBottomSheet = true
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                else -> {
+                    MovieSectionSkeleton(title = tr("most_watched_movies"))
+                }
+            }
+        }
+
+        // Recent Movies
+        item(key = "recent") {
+            if (uiState.isLoadingRecent) {
+                MovieSectionSkeleton(title = tr("recent_movies"))
+            } else if (uiState.recentMovies.isNotEmpty()) {
+                MovieSection(
+                    title = tr("recent_movies"),
+                    movies = uiState.recentMovies,
                     onMovieClick = { movie ->
                         selectedMovie = movie
                         showBottomSheet = true
@@ -218,87 +261,69 @@ fun HomeTab(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-            else -> {
-                // Show placeholder skeleton to indicate content will load
-                MovieSectionSkeleton(title = tr("most_watched_movies"))
-            }
         }
-        
-        // Recent Movies Section - Always show if loading or has data
-        if (uiState.isLoadingRecent) {
-            MovieSectionSkeleton(title = tr("recent_movies"))
-        } else if (uiState.recentMovies.isNotEmpty()) {
-            MovieSection(
-                title = tr("recent_movies"),
-                movies = uiState.recentMovies,
-                onMovieClick = { movie ->
-                    selectedMovie = movie
-                    showBottomSheet = true
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-        
-        // Categories Sections - Show skeleton, loading, or content
+
+        // Category rows — one lazy item each so only visible categories compose.
         when {
-            uiState.isLoadingCategories -> {
-                repeat(3) {
-                    MovieSectionSkeleton()
-                }
-            }
-            uiState.categories.isNotEmpty() -> {
-                uiState.categories.forEach { category ->
-                    if (category.movies.isNotEmpty()) {
-                        CategoryGridSection(
-                            title = category.name,
-                            movies = category.movies,
-                            onMovieClick = { movie ->
-                                selectedMovie = movie
-                                showBottomSheet = true
-                            },
-                            onSeeMoreClick = {
-                                onNavigateToCategory(category.slug, category.name)
-                            },
-                            showSeeMore = category.hasMore,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+            uiState.isLoadingCategories || uiState.categories.isEmpty() -> {
+                item(key = "categories_skeleton") {
+                    Column {
+                        repeat(3) { MovieSectionSkeleton() }
                     }
                 }
             }
             else -> {
-                // Show placeholder skeletons to indicate content will load
-                repeat(3) {
-                    MovieSectionSkeleton()
-                }
-            }
-        }
-        
-        if (uiState.error != null) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp)
-            ) {
-                Text(
-                    text = uiState.error ?: "An error occurred",
-                    color = Color.Red,
-                    fontSize = 14.sp
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                Button(
-                    onClick = { viewModel.retry() },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFE50914),
-                        contentColor = Color.White
+                items(
+                    uiState.categories.filter { it.movies.isNotEmpty() },
+                    key = { "category_${it.slug}" }
+                ) { category ->
+                    CategoryGridSection(
+                        title = category.name,
+                        movies = category.movies,
+                        onMovieClick = { movie ->
+                            selectedMovie = movie
+                            showBottomSheet = true
+                        },
+                        onSeeMoreClick = {
+                            onNavigateToCategory(category.slug, category.name)
+                        },
+                        showSeeMore = category.hasMore,
+                        modifier = Modifier.fillMaxWidth()
                     )
-                ) {
-                    Text(tr("retry"), color = androidx.compose.ui.graphics.Color.White)
                 }
             }
         }
-        
-        Spacer(modifier = Modifier.height(100.dp))
+
+        if (uiState.error != null) {
+            item(key = "error") {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp)
+                ) {
+                    Text(
+                        text = uiState.error ?: "An error occurred",
+                        color = Color.Red,
+                        fontSize = 14.sp
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Button(
+                        onClick = { viewModel.retry() },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFE50914),
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Text(tr("retry"), color = Color.White)
+                    }
+                }
+            }
+        }
+
+        item(key = "bottom_spacer") {
+            Spacer(modifier = Modifier.height(100.dp))
+        }
     }
     }
 
@@ -371,7 +396,7 @@ fun MoreTab(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
-    val userName by viewModel.userName.collectAsState()
+    val userName by viewModel.userName.collectAsStateWithLifecycle()
     var showBottomSheet by remember { mutableStateOf(true) }
     
     // Auto-show bottom sheet when tab is selected

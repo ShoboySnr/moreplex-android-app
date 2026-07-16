@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.selectplan
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.app.Activity
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -46,7 +47,7 @@ fun SelectPlanScreen(
     onNavigateToBrowseProfiles: () -> Unit = {},
     viewModel: SelectPlanViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var selectedPackageId by remember { mutableStateOf<Int?>(null) }
     var languageExpanded by remember { mutableStateOf(false) }
     var selectedLanguage by remember { mutableStateOf(com.moreplex.moreplexplus.presentation.components.availableLanguages[0]) }
@@ -170,7 +171,7 @@ fun SelectPlanScreen(
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                             contentPadding = PaddingValues(top = 8.dp, bottom = 16.dp)
                         ) {
-                            items(uiState.packages) { pkg ->
+                            items(uiState.packages, key = { it.id }) { pkg ->
                                 PackageCard(
                                     package_ = pkg,
                                     isSelected = selectedPackageId == pkg.id,

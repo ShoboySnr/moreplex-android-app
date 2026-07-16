@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.payment
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moreplex.moreplexplus.core.i18n.tr
 
 import androidx.compose.foundation.Image
@@ -36,7 +37,7 @@ fun PaymentVerificationScreen(
     onLogout: () -> Unit = {},
     viewModel: PaymentVerificationViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var languageExpanded by remember { mutableStateOf(false) }
     var selectedLanguage by remember { mutableStateOf(com.moreplex.moreplexplus.presentation.components.availableLanguages[0]) }
     

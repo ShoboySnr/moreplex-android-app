@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.more
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -28,7 +29,7 @@ fun MyListScreen(
     onMovieClick: (Movie) -> Unit = {},
     viewModel: MyListViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     
     LaunchedEffect(Unit) {
         viewModel.loadMyList()
@@ -108,7 +109,7 @@ fun MyListScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        items(uiState.movies) { movie ->
+                        items(uiState.movies, key = { it.id }) { movie ->
                             MovieCard(
                                 movie = movie,
                                 onClick = { onMovieClick(movie) }

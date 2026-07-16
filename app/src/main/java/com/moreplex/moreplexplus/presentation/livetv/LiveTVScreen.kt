@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.livetv
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -65,7 +66,7 @@ fun LiveTVScreen(
     onChannelClick: (LiveChannel) -> Unit = {},
     viewModel: LiveTVViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     Column(
         modifier = Modifier

@@ -52,7 +52,7 @@ fun ContinueWatchingSection(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            items(continueWatching) { watching ->
+            items(continueWatching, key = { it.id }) { watching ->
                 ContinueWatchingCard(
                     continueWatching = watching,
                     onClick = { onMovieClick(watching) }

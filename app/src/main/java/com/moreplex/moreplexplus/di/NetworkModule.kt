@@ -1,6 +1,7 @@
 package com.moreplex.moreplexplus.di
 
 import android.content.Context
+import com.moreplex.moreplexplus.BuildConfig
 import com.moreplex.moreplexplus.core.util.Constants
 import com.moreplex.moreplexplus.data.local.preferences.PreferencesManager
 import com.moreplex.moreplexplus.data.remote.api.MoreplexApiService
@@ -43,20 +44,14 @@ object NetworkModule {
     @Provides
     @Singleton
     fun provideCache(@ApplicationContext context: Context): Cache {
-        // 50 MB cache for HTTP responses
-        // Cache is used for static/semi-static data (categories, movie details)
-        // User-specific data (profile, subscriptions) is NOT cached
-        // To clear cache: Settings → Apps → MoreplexPlus → Storage → Clear Cache
-        // Or programmatically: File(context.cacheDir, "http_cache").deleteRecursively()
-        val cacheSize = 50L * 1024 * 1024 // 50 MB
+        val cacheSize = 50L * 1024 * 1024
         val cacheDir = File(context.cacheDir, "http_cache")
         return Cache(cacheDir, cacheSize)
     }
-    
+
     @Provides
     @Singleton
     fun provideConnectionPool(): ConnectionPool {
-        // Reuse connections for better performance
         return ConnectionPool(
             maxIdleConnections = 5,
             keepAliveDuration = 5,
@@ -68,9 +63,11 @@ object NetworkModule {
     @Singleton
     fun provideLoggingInterceptor(): HttpLoggingInterceptor {
         return HttpLoggingInterceptor().apply {
-            // Use BASIC level for better performance (less overhead than BODY)
-            // Can be changed to NONE in production builds
-            level = HttpLoggingInterceptor.Level.BASIC
+            level = if (BuildConfig.DEBUG) {
+                HttpLoggingInterceptor.Level.BODY
+            } else {
+                HttpLoggingInterceptor.Level.NONE
+            }
         }
     }
     
@@ -84,15 +81,11 @@ object NetworkModule {
         connectionPool: ConnectionPool
     ): OkHttpClient {
         return OkHttpClient.Builder()
-            // Interceptors
             .addInterceptor(authInterceptor)
             .addInterceptor(unauthorizedInterceptor)
-            .addNetworkInterceptor(loggingInterceptor) // Network interceptor for better performance
-            // Make opted-in GET responses cacheable: the API declares its desired freshness via a
-            // request Cache-Control header (@Headers on the endpoint), but the server responses
-            // don't carry caching headers — so rewrite the response to honor that max-age. Only
-            // endpoints that opt in (featured/recent/coming-soon/categories) are cached; per-profile
-            // endpoints have no such header and stay uncached.
+            .addNetworkInterceptor(loggingInterceptor)
+            // Server responses carry no cache headers; honor the per-endpoint request
+            // Cache-Control (set via @Headers) so opted-in GETs become cacheable.
             .addNetworkInterceptor { chain ->
                 val request = chain.request()
                 val response = chain.proceed(request)
@@ -107,25 +100,13 @@ object NetworkModule {
                     response
                 }
             }
-
-            // Caching
             .cache(cache)
-            
-            // Connection pooling for reusing connections
             .connectionPool(connectionPool)
-            
-            // Optimized timeouts
-            .connectTimeout(15L, TimeUnit.SECONDS) // Reduced from 30s
-            .readTimeout(20L, TimeUnit.SECONDS)    // Reduced from 30s
-            .writeTimeout(20L, TimeUnit.SECONDS)   // Reduced from 30s
-            .callTimeout(30L, TimeUnit.SECONDS)    // Overall timeout
-            
-            // Enable response compression (GZIP)
-            // OkHttp handles this automatically
-            
-            // Retry on connection failure
+            .connectTimeout(15L, TimeUnit.SECONDS)
+            .readTimeout(20L, TimeUnit.SECONDS)
+            .writeTimeout(20L, TimeUnit.SECONDS)
+            .callTimeout(30L, TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
-            
             .build()
     }
     

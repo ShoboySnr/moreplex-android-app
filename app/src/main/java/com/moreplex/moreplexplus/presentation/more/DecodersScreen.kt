@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.more
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -25,7 +26,7 @@ fun DecodersScreen(
     onBackClick: () -> Unit,
     viewModel: DecodersViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     
     LaunchedEffect(Unit) {
         viewModel.loadDecoders()
@@ -124,7 +125,7 @@ fun DecodersScreen(
                             )
                         }
                         
-                        items(uiState.decoders) { decoder ->
+                        items(uiState.decoders, key = { it.id }) { decoder ->
                             DecoderCard(
                                 decoder = decoder,
                                 onRemove = { viewModel.removeDecoder(decoder.id) },

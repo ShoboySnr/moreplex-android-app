@@ -1,10 +1,10 @@
 package com.moreplex.moreplexplus.presentation.navigation
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,7 +49,7 @@ fun NavGraph(
         
         composable(Screen.Login.route) {
             val viewModel: com.moreplex.moreplexplus.presentation.auth.login.LoginViewModel = hiltViewModel()
-            val state = viewModel.state.collectAsState()
+            val state = viewModel.state.collectAsStateWithLifecycle()
             
             com.moreplex.moreplexplus.presentation.auth.login.LoginScreenNew(
                 viewModel = viewModel,
@@ -77,7 +77,7 @@ fun NavGraph(
         
         composable(Screen.Register.route) {
             val viewModel: com.moreplex.moreplexplus.presentation.auth.register.RegisterViewModel = hiltViewModel()
-            val state = viewModel.uiState.collectAsState()
+            val state = viewModel.uiState.collectAsStateWithLifecycle()
             
             com.moreplex.moreplexplus.presentation.auth.register.RegisterScreenNew(
                 viewModel = viewModel,

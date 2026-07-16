@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.profiles
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -71,9 +72,9 @@ fun ManageProfileScreen(
     viewModel: ManageProfileViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
-    val state by viewModel.state.collectAsState()
+    val state by viewModel.state.collectAsStateWithLifecycle()
     val browseViewModel: BrowseProfilesViewModel = hiltViewModel()
-    val browseState by browseViewModel.state.collectAsState()
+    val browseState by browseViewModel.state.collectAsStateWithLifecycle()
     
     // Find profile if editing
     val profile = remember(profileId, browseState.profiles) {

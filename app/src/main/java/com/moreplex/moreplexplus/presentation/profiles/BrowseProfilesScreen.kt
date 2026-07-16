@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.profiles
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -49,7 +50,7 @@ fun BrowseProfilesScreen(
 ) {
     var showEditIcons by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val state by viewModel.state.collectAsState()
+    val state by viewModel.state.collectAsStateWithLifecycle()
 
     // Reload profiles whenever this screen returns to the foreground (e.g. coming back
     // from Edit Profile) so an updated profile picture reflects immediately.
@@ -130,7 +131,7 @@ fun BrowseProfilesScreen(
                     modifier = Modifier
                         .widthIn(max = 260.dp)
                 ) {
-                    items(state.profiles) { profile ->
+                    items(state.profiles, key = { it.id }) { profile ->
                     ProfileItem(
                         profile = profile,
                         showEditIcon = showEditIcons,

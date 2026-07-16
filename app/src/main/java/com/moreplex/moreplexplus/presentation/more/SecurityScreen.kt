@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.more
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -26,7 +27,7 @@ fun SecurityScreen(
     onNavigateToDevices: () -> Unit = {},
     viewModel: SecurityViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(uiState.successMessage) {
         if (uiState.successMessage != null) viewModel.clearMessages()

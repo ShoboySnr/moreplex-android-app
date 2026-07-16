@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.dashboard
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -49,7 +50,7 @@ fun DashboardScreen(
     onFundWalletClick: () -> Unit = {},
     viewModel: DashboardViewModel = hiltViewModel()
 ) {
-    val state by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     val modules = remember(state.isNigeria) {
         buildList {

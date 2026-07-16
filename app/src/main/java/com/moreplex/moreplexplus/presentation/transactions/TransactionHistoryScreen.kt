@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.transactions
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -51,7 +52,7 @@ fun TransactionHistoryScreen(
     preSelectedType: String? = null,
     viewModel: TransactionHistoryViewModel = hiltViewModel()
 ) {
-    val state by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     var detail by remember { mutableStateOf<TransactionDto?>(null) }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val pullState = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
@@ -139,7 +140,7 @@ fun TransactionHistoryScreen(
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        items(state.transactions) { tx ->
+                        items(state.transactions, key = { it.id ?: it.requestId ?: it.hashCode() }) { tx ->
                             TransactionRow(tx) { detail = tx }
                         }
                         if (state.isLoadingMore) {

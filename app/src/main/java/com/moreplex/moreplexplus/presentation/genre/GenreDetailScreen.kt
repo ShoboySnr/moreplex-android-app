@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.genre
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -33,7 +34,7 @@ fun GenreDetailScreen(
     onNavigateToPlayer: (String) -> Unit = {},
     viewModel: GenreDetailViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val gridState = rememberLazyGridState()
     var selectedMovie by remember { mutableStateOf<Movie?>(null) }
     var showBottomSheet by remember { mutableStateOf(false) }
@@ -124,7 +125,7 @@ fun GenreDetailScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        items(uiState.movies) { movie ->
+                        items(uiState.movies, key = { it.id }) { movie ->
                             MovieCard(
                                 movie = movie,
                                 onClick = { selectedMovie = movie; showBottomSheet = true },

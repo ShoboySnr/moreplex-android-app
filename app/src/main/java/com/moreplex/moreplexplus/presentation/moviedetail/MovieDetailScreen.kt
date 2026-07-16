@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.moviedetail
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.compose.foundation.background
@@ -9,10 +10,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.filled.Pause
@@ -29,6 +28,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -61,7 +63,7 @@ fun MovieDetailScreen(
     navController: NavController = rememberNavController(),
     viewModel: MovieDetailViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     
     LaunchedEffect(movieSlug) {
         viewModel.loadMovieDetails(movieSlug)
@@ -168,8 +170,6 @@ private fun MovieDetailContent(
     onToggleMyList: () -> Unit,
     onToggleLike: () -> Unit
 ) {
-    val scrollState = rememberScrollState()
-    
     Column(modifier = Modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
@@ -201,12 +201,13 @@ private fun MovieDetailContent(
             }
         }
         
-        Column(
+        LazyColumn(
             modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(scrollState)
+                .weight(1f)
+                .fillMaxWidth()
+                .background(Color.Black)
         ) {
-            
+            item(key = "header") {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -443,46 +444,134 @@ private fun MovieDetailContent(
                 }
                 
                 Spacer(modifier = Modifier.height(32.dp))
-                
-                // TODO: Top Cast Section - requires cast/crew data in Movie model
-                // if (movie.cast != null && movie.cast.isNotEmpty()) {
-                //     TopCastSection(cast = movie.cast)
-                //     Spacer(modifier = Modifier.height(32.dp))
-                // }
-                
-                // Episodes Section (for series)
-                if (movie.type == "series") {
-                    EpisodesSection(
-                        seasons = seasons,
-                        selectedSeasonIndex = selectedSeasonIndex,
-                        episodes = episodes,
-                        isLoadingSeasons = isLoadingSeasons,
-                        isLoadingEpisodes = isLoadingEpisodes,
-                        onSeasonSelected = onSeasonSelected,
-                        onEpisodeClick = onNavigateToEpisode
-                    )
-                    Spacer(modifier = Modifier.height(32.dp))
-                }
-                
-                if (relatedMovies.isNotEmpty()) {
-                    MovieSection(
-                        title = "More on ${movie.title}",
-                        movies = relatedMovies,
-                        onMovieClick = onMovieClick
-                    )
-                    Spacer(modifier = Modifier.height(32.dp))
-                }
-                
-                if (genreMovies.isNotEmpty()) {
-                    MovieSection(
-                        title = tr("you_may_also_like"),
-                        movies = genreMovies,
-                        onMovieClick = onMovieClick
-                    )
-                }
-                
-                Spacer(modifier = Modifier.height(100.dp))
             }
+            }
+
+            // Episodes (series only) — season header + one lazy item per episode
+            if (movie.type == "series") {
+                item(key = "episodes_header") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                    ) {
+                        Text(
+                            text = tr("episodes"),
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        if (isLoadingSeasons) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 12.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                ThreeDotsLoader(dotSize = 8.dp, dotColor = Color(0xFFE50914))
+                            }
+                        } else if (seasons.isNotEmpty()) {
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                itemsIndexed(seasons) { index, season ->
+                                    val isSelected = index == selectedSeasonIndex
+                                    Surface(
+                                        shape = RoundedCornerShape(20.dp),
+                                        color = if (isSelected) Color(0xFFE50914) else Color(0xFF1E1E1E),
+                                        modifier = Modifier.clickable { onSeasonSelected(index) }
+                                    ) {
+                                        Text(
+                                            text = season.displayTitle,
+                                            fontSize = 13.sp,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                            color = Color.White,
+                                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(16.dp))
+                        }
+                    }
+                }
+
+                when {
+                    isLoadingEpisodes -> {
+                        item(key = "episodes_loading") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 24.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                ThreeDotsLoader(dotSize = 10.dp, dotColor = Color(0xFFE50914))
+                            }
+                        }
+                    }
+                    episodes.isEmpty() && !isLoadingSeasons -> {
+                        item(key = "episodes_empty") {
+                            Text(
+                                text = tr("no_episodes"),
+                                fontSize = 14.sp,
+                                color = Color.Gray,
+                                modifier = Modifier.padding(horizontal = 32.dp)
+                            )
+                        }
+                    }
+                    else -> {
+                        items(episodes, key = { it.id }) { episode ->
+                            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                                EpisodeItem(
+                                    episode = episode,
+                                    onClick = { onNavigateToEpisode(episode) }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                item(key = "episodes_spacer") { Spacer(modifier = Modifier.height(32.dp)) }
+            }
+
+            if (relatedMovies.isNotEmpty()) {
+                item(key = "related") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                    ) {
+                        MovieSection(
+                            title = "More on ${movie.title}",
+                            movies = relatedMovies,
+                            onMovieClick = onMovieClick
+                        )
+                        Spacer(modifier = Modifier.height(32.dp))
+                    }
+                }
+            }
+
+            if (genreMovies.isNotEmpty()) {
+                item(key = "genre_movies") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                    ) {
+                        MovieSection(
+                            title = tr("you_may_also_like"),
+                            movies = genreMovies,
+                            onMovieClick = onMovieClick
+                        )
+                    }
+                }
+            }
+
+            item(key = "bottom_spacer") { Spacer(modifier = Modifier.height(100.dp)) }
         }
     }
 }
@@ -499,26 +588,29 @@ private fun TrailerPlayer(
     var isMuted by remember { mutableStateOf(false) }
     var showControls by remember { mutableStateOf(false) }
     
-    val exoPlayer = remember {
-        ExoPlayer.Builder(context).build().apply {
-            trailerUrl?.let { url ->
+    // Only build a player when there's actually a trailer to play.
+    val exoPlayer = remember(trailerUrl) {
+        trailerUrl?.let { url ->
+            ExoPlayer.Builder(context).build().apply {
                 setMediaItem(MediaItem.fromUri(url))
                 prepare()
                 playWhenReady = false
-                repeatMode = Player.REPEAT_MODE_ONE
+                repeatMode = Player.REPEAT_MODE_OFF
                 volume = 1f
             }
         }
     }
-    
+
     // Auto-play after 1 second
-    LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(1000)
-        showPoster = false
-        exoPlayer.playWhenReady = true
-        isPlaying = true
+    LaunchedEffect(exoPlayer) {
+        if (exoPlayer != null) {
+            kotlinx.coroutines.delay(1000)
+            showPoster = false
+            exoPlayer.playWhenReady = true
+            isPlaying = true
+        }
     }
-    
+
     // Auto-hide controls after 3 seconds
     LaunchedEffect(showControls) {
         if (showControls) {
@@ -526,13 +618,49 @@ private fun TrailerPlayer(
             showControls = false
         }
     }
-    
-    DisposableEffect(Unit) {
+
+    // Pause the trailer when the app goes to the background (avoids audio playing while away).
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, exoPlayer) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
+                exoPlayer?.pause()
+                isPlaying = false
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    DisposableEffect(exoPlayer) {
         onDispose {
-            exoPlayer.release()
+            exoPlayer?.release()
         }
     }
-    
+
+    // Play the trailer twice, then stop. isPlaying mirrors the real player state, so once it
+    // finishes the center play button reappears for the user to replay.
+    var timesEnded by remember(exoPlayer) { mutableStateOf(0) }
+    DisposableEffect(exoPlayer) {
+        val player = exoPlayer ?: return@DisposableEffect onDispose { }
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(playing: Boolean) {
+                isPlaying = playing
+            }
+            override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_ENDED) {
+                    timesEnded++
+                    if (timesEnded < 2) {
+                        player.seekTo(0)
+                        player.play()
+                    }
+                }
+            }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -565,8 +693,9 @@ private fun TrailerPlayer(
             )
         }
         
-        // Playback Controls (auto-hide on tap)
-        if (showControls && !showPoster) {
+        // Center play/pause button: visible on tap while playing, and always shown once the
+        // trailer is paused or has finished (so the user can replay it).
+        if ((showControls || !isPlaying) && !showPoster) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -575,12 +704,12 @@ private fun TrailerPlayer(
                 // Play/Pause Button (Center)
                 IconButton(
                     onClick = {
-                        if (isPlaying) {
-                            exoPlayer.pause()
-                            isPlaying = false
+                        val player = exoPlayer ?: return@IconButton
+                        if (player.isPlaying) {
+                            player.pause()
                         } else {
-                            exoPlayer.play()
-                            isPlaying = true
+                            if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
+                            player.play()
                         }
                     },
                     modifier = Modifier
@@ -604,7 +733,7 @@ private fun TrailerPlayer(
             IconButton(
                 onClick = {
                     isMuted = !isMuted
-                    exoPlayer.volume = if (isMuted) 0f else 1f
+                    exoPlayer?.volume = if (isMuted) 0f else 1f
                 },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
@@ -672,99 +801,6 @@ private fun CastMemberCard() {
             overflow = TextOverflow.Ellipsis,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
-    }
-}
-
-@Composable
-private fun EpisodesSection(
-    seasons: List<Season>,
-    selectedSeasonIndex: Int,
-    episodes: List<Episode>,
-    isLoadingSeasons: Boolean,
-    isLoadingEpisodes: Boolean,
-    onSeasonSelected: (Int) -> Unit,
-    onEpisodeClick: (Episode) -> Unit
-) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = tr("episodes"),
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color.White,
-            modifier = Modifier.padding(horizontal = 16.dp)
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Season tabs
-        if (isLoadingSeasons) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 12.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                ThreeDotsLoader(dotSize = 8.dp, dotColor = Color(0xFFE50914))
-            }
-        } else if (seasons.isNotEmpty()) {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                itemsIndexed(seasons) { index, season ->
-                    val isSelected = index == selectedSeasonIndex
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = if (isSelected) Color(0xFFE50914) else Color(0xFF1E1E1E),
-                        modifier = Modifier.clickable { onSeasonSelected(index) }
-                    ) {
-                        Text(
-                            text = season.displayTitle,
-                            fontSize = 13.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                            color = Color.White,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                        )
-                    }
-                }
-            }
-            Spacer(modifier = Modifier.height(16.dp))
-        }
-
-        // Episode list
-        when {
-            isLoadingEpisodes -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 24.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    ThreeDotsLoader(dotSize = 10.dp, dotColor = Color(0xFFE50914))
-                }
-            }
-            episodes.isEmpty() && !isLoadingSeasons -> {
-                Text(
-                    text = tr("no_episodes"),
-                    fontSize = 14.sp,
-                    color = Color.Gray,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
-            }
-            else -> {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    episodes.forEach { episode ->
-                        EpisodeItem(
-                            episode = episode,
-                            onClick = { onEpisodeClick(episode) }
-                        )
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -867,7 +903,7 @@ private fun MovieSection(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            items(movies) { movie ->
+            items(movies, key = { it.id }) { movie ->
                 MovieCard(
                     movie = movie,
                     onClick = { onMovieClick(movie) },

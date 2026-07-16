@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.data
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.app.Activity
 import android.content.Intent
 import android.provider.ContactsContract
@@ -90,7 +91,7 @@ fun DataModuleScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val plansState by viewModel.uiState.collectAsState()
+    val plansState by viewModel.uiState.collectAsStateWithLifecycle()
 
     val networks = DATA_NETWORKS
 

@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.auth.login
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -44,7 +45,7 @@ fun LoginScreenNew(
 ) {
     val focusManager = LocalFocusManager.current
     val scrollState = rememberScrollState()
-    val state by viewModel.state.collectAsState()
+    val state by viewModel.state.collectAsStateWithLifecycle()
     
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }

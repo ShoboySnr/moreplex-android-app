@@ -1,37 +1,34 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# Keep readable stack traces
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
 
-# Keep WebView JavaScript interfaces
--keepclassmembers class * {
-    @android.webkit.JavascriptInterface <methods>;
+# Gson: models are instantiated via reflection
+-keep class com.moreplex.moreplexplus.data.remote.dto.** { *; }
+-keep class com.moreplex.moreplexplus.domain.model.** { *; }
+-keepclassmembers,allowobfuscation class * {
+    @com.google.gson.annotations.SerializedName <fields>;
 }
 
-# Keep WebView related classes
--keep public class android.webkit.WebView
--keep public class android.webkit.WebViewClient
+# Retrofit / OkHttp
+-keepattributes Exceptions
+-keep,allowobfuscation,allowshrinking interface retrofit2.Call
+-keep,allowobfuscation,allowshrinking class retrofit2.Response
+-keep,allowobfuscation,allowshrinking class kotlin.coroutines.Continuation
+-dontwarn okhttp3.**
+-dontwarn okio.**
 
-# Keep Play Core library classes
+# OPay Checkout SDK
+-keep class team.opay.** { *; }
+-dontwarn team.opay.**
+
+# Play Core (in-app updates)
 -keep class com.google.android.play.core.** { *; }
 
-# Preserve the line number information for debugging stack traces
--keepattributes SourceFile,LineNumberTable
+# Firebase Cloud Messaging
+-keep class com.google.firebase.** { *; }
+-dontwarn com.google.firebase.**
 
-# Hide the original source file name
--renamesourcefileattribute SourceFile
-
-# Keep annotations and signature information
--keepattributes *Annotation*
--keepattributes Signature
-
-# Keep R classes
 -keepclassmembers class **.R$* {
     public static <fields>;
 }
-
-# Keep the support library components
--keep class androidx.** { *; }
--keep interface androidx.** { *; }

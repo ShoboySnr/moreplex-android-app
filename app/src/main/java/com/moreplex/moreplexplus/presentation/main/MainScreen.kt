@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.main
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moreplex.moreplexplus.core.i18n.tr
 
 import androidx.compose.foundation.background
@@ -209,7 +210,7 @@ fun MainNavHost(
         composable(MainNavItem.Home.route) {
             // Dashboard Screen (Home)
             val preferencesManager: com.moreplex.moreplexplus.data.local.preferences.PreferencesManager = androidx.hilt.navigation.compose.hiltViewModel<com.moreplex.moreplexplus.presentation.main.MainViewModel>().preferencesManager
-            val isSubscribed by preferencesManager.userSubscribed.collectAsState(initial = false)
+            val isSubscribed by preferencesManager.userSubscribed.collectAsStateWithLifecycle(initialValue = false)
             
             DashboardScreen(
                 onMovieClick = onMovieDetailClick,
@@ -256,7 +257,7 @@ fun MainNavHost(
         
         composable(MainNavItem.Services.route) {
             val preferencesManager: com.moreplex.moreplexplus.data.local.preferences.PreferencesManager = androidx.hilt.navigation.compose.hiltViewModel<com.moreplex.moreplexplus.presentation.main.MainViewModel>().preferencesManager
-            val isSubscribed by preferencesManager.userSubscribed.collectAsState(initial = false)
+            val isSubscribed by preferencesManager.userSubscribed.collectAsStateWithLifecycle(initialValue = false)
             
             ServicesScreen(
                 onServiceClick = { serviceId ->

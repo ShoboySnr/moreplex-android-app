@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.search
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -80,7 +81,7 @@ fun SearchScreen(
     onNavigateToAirtime: () -> Unit = {},
     onNavigateToData: () -> Unit = {}
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val keyboardController = LocalSoftwareKeyboardController.current
     var selectedMovie by remember { mutableStateOf<Movie?>(null) }
     var showBottomSheet by remember { mutableStateOf(false) }
@@ -176,7 +177,7 @@ fun SearchScreen(
             }
 
             // Matching service shortcuts (Airtime / Data networks) appear alongside results.
-            items(matchingServices, span = { GridItemSpan(1) }) { service ->
+            items(matchingServices, key = { it.titleKey }, span = { GridItemSpan(1) }) { service ->
                 ServiceShortcutCard(
                     shortcut = service,
                     onClick = { onServiceClick(service.target) },
@@ -237,7 +238,7 @@ fun SearchScreen(
                     }
                 }
                 else -> {
-                    items(uiState.searchResults, span = { GridItemSpan(1) }) { movie ->
+                    items(uiState.searchResults, key = { it.id }, span = { GridItemSpan(1) }) { movie ->
                         MovieCard(
                             movie = movie,
                             onClick = {
@@ -266,7 +267,7 @@ fun SearchScreen(
             }
 
             // Airtime & Data shortcuts always appear in Recommended, alongside movies.
-            items(SERVICE_SHORTCUTS, span = { GridItemSpan(1) }) { service ->
+            items(SERVICE_SHORTCUTS, key = { it.titleKey }, span = { GridItemSpan(1) }) { service ->
                 ServiceShortcutCard(
                     shortcut = service,
                     onClick = { onServiceClick(service.target) },
@@ -284,7 +285,7 @@ fun SearchScreen(
                     // Services still show above; no extra empty message needed.
                 }
                 else -> {
-                    items(uiState.recommendedMovies, span = { GridItemSpan(1) }) { movie ->
+                    items(uiState.recommendedMovies, key = { it.id }, span = { GridItemSpan(1) }) { movie ->
                         MovieCard(
                             movie = movie,
                             onClick = {

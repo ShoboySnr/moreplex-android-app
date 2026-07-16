@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.electricity
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.app.Activity
 import android.content.Intent
 import androidx.compose.foundation.background
@@ -45,7 +46,7 @@ fun ElectricityModuleScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     var selectedDiscoId by remember { mutableStateOf(0) }
     var meterNo by remember { mutableStateOf("") }

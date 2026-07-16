@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.more
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -31,7 +32,7 @@ fun PersonalInformationScreen(
     onBackClick: () -> Unit,
     viewModel: PersonalInformationViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var selectedProfile by remember { mutableStateOf<com.moreplex.moreplexplus.domain.model.Profile?>(null) }
     
     Scaffold(
@@ -173,7 +174,7 @@ private fun ProfilesList(
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        items(profiles) { profile ->
+        items(profiles, key = { it.id }) { profile ->
             ProfileCard(
                 profile = profile,
                 isActive = profile.id.toString() == activeProfileId,

@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.notifications
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -31,7 +32,7 @@ fun NotificationsScreen(
     onProfileClick: () -> Unit = {},
     viewModel: NotificationsViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
@@ -107,7 +108,7 @@ fun NotificationsScreen(
                         contentPadding = PaddingValues(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(uiState.notifications) { notification ->
+                        items(uiState.notifications, key = { it.id }) { notification ->
                             NotificationCard(
                                 notification = notification,
                                 onClick = { viewModel.markAsRead(notification.id) }

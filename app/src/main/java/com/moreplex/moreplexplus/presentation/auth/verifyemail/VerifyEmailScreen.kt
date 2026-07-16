@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.auth.verifyemail
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -29,7 +30,7 @@ fun VerifyEmailScreen(
     onNavigateBack: () -> Unit,
     viewModel: VerifyEmailViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) { viewModel.start(prefillEmail) }
 

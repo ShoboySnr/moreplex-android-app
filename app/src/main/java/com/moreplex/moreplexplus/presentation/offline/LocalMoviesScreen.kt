@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.offline
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -37,7 +38,7 @@ fun LocalMoviesScreen(
     onPlay: () -> Unit,
     viewModel: LocalMoviesViewModel = hiltViewModel()
 ) {
-    val state by viewModel.state.collectAsState()
+    val state by viewModel.state.collectAsStateWithLifecycle()
 
     val folderPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree()
@@ -130,7 +131,7 @@ fun LocalMoviesScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(state.movies) { movie ->
+                    items(state.movies, key = { it.slug }) { movie ->
                         LocalMovieCard(
                             movie = movie,
                             preparing = state.preparingSlug == movie.slug,

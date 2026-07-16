@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.auth.emailverified
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moreplex.moreplexplus.core.i18n.tr
 
 import androidx.compose.foundation.Image
@@ -29,7 +30,7 @@ fun EmailVerifiedScreen(
     onNavigateBack: () -> Unit,
     viewModel: EmailVerifiedViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
         viewModel.verifyEmail(userId, verificationKey)

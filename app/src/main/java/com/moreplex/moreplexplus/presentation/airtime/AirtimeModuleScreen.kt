@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.airtime
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.app.Activity
 import android.content.Intent
 import android.provider.ContactsContract
@@ -91,7 +92,7 @@ fun AirtimeModuleScreen(
     viewModel: AirtimeViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val networks = NETWORKS
 
     var selectedNetworkId by remember { mutableStateOf(preSelectedNetworkId ?: NETWORKS.first().id) }

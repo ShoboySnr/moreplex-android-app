@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.auth.register
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -54,7 +55,7 @@ fun RegisterScreenNew(
 ) {
     val focusManager = LocalFocusManager.current
     val scrollState = rememberScrollState()
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     var firstname by remember { mutableStateOf("") }
     var surname by remember { mutableStateOf("") }

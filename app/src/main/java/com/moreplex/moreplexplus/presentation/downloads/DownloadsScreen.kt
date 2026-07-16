@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.downloads
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -32,7 +33,7 @@ fun DownloadsScreen(
     onPlayOffline: (url: String, title: String) -> Unit = { _, _ -> },
     viewModel: DownloadsViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(uiState.playUrl) {
         val url = uiState.playUrl ?: return@LaunchedEffect
@@ -128,7 +129,7 @@ fun DownloadsScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    items(uiState.downloads) { download ->
+                    items(uiState.downloads, key = { it.id }) { download ->
                         DownloadItem(
                             download = download,
                             isDeleting = uiState.deletingId == download.downloadId,

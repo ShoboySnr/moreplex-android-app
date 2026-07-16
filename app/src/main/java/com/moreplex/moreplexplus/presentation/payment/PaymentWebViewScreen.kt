@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.payment
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.*
@@ -32,7 +33,7 @@ fun PaymentWebViewScreen(
     val scope = rememberCoroutineScope()
     
     // Get stored payment reference (like frontend's cookie approach)
-    val paymentReference by viewModel.paymentReference.collectAsState(initial = null)
+    val paymentReference by viewModel.paymentReference.collectAsStateWithLifecycle(initialValue = null)
     
     Scaffold(
         topBar = {

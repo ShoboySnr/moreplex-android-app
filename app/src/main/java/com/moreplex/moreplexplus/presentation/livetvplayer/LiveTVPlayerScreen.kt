@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.livetvplayer
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.app.Activity
 import android.content.pm.ActivityInfo
 import android.view.ViewGroup
@@ -48,7 +49,7 @@ fun LiveTVPlayerScreen(
 ) {
     val context = LocalContext.current
     val activity = context as? Activity
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     

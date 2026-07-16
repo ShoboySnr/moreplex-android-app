@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.components
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moreplex.moreplexplus.core.i18n.tr
 
 import androidx.compose.foundation.Image
@@ -65,7 +66,7 @@ fun AppHeader(
     modifier: Modifier = Modifier,
     languageViewModel: com.moreplex.moreplexplus.presentation.more.LanguageViewModel = androidx.hilt.navigation.compose.hiltViewModel()
 ) {
-    val langState by languageViewModel.uiState.collectAsState()
+    val langState by languageViewModel.uiState.collectAsStateWithLifecycle()
     val selectedLanguage = availableLanguages.find { it.code == langState.currentLocale } ?: availableLanguages[0]
     var expanded by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -76,8 +77,8 @@ fun AppHeader(
             context.applicationContext as android.app.Application
         )
     }
-    val profilePicture by preferencesManager.profilePicture.collectAsState(initial = null)
-    val profileName by preferencesManager.profileName.collectAsState(initial = null)
+    val profilePicture by preferencesManager.profilePicture.collectAsStateWithLifecycle(initialValue = null)
+    val profileName by preferencesManager.profileName.collectAsStateWithLifecycle(initialValue = null)
     
     Row(
         modifier = modifier

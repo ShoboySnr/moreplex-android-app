@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.movies
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -32,7 +33,7 @@ fun AllMoviesScreen(
     onMovieDetailClick: (String) -> Unit = {},
     viewModel: AllMoviesViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val gridState = rememberLazyGridState()
     var selectedMovie by remember { mutableStateOf<Movie?>(null) }
     var showBottomSheet by remember { mutableStateOf(false) }
@@ -123,7 +124,7 @@ fun AllMoviesScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        items(uiState.movies) { movie ->
+                        items(uiState.movies, key = { it.id }) { movie ->
                             MovieCard(
                                 movie = movie,
                                 onClick = { selectedMovie = movie; showBottomSheet = true },

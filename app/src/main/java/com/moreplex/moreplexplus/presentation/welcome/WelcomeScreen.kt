@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.welcome
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -9,7 +10,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,8 +29,8 @@ fun WelcomeScreen(
     onNavigateToRegister: () -> Unit,
     viewModel: WelcomeViewModel = hiltViewModel()
 ) {
-    val selectedLanguage by viewModel.selectedLanguage.collectAsState()
-    val isLanguageDropdownExpanded by viewModel.isLanguageDropdownExpanded.collectAsState()
+    val selectedLanguage by viewModel.selectedLanguage.collectAsStateWithLifecycle()
+    val isLanguageDropdownExpanded by viewModel.isLanguageDropdownExpanded.collectAsStateWithLifecycle()
     Box(
         modifier = Modifier
             .fillMaxSize()
