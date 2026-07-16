@@ -68,6 +68,21 @@ fun networkVisual(id: String): Pair<Int?, Color> = when (id.lowercase()) {
     else -> null to Color(0xFF555555)
 }
 
+/**
+ * Normalize a raw contact number to an 11-digit local Nigerian format:
+ * strips spaces/dashes/parentheses, converts a 234 country code (with or without '+')
+ * to a leading 0, and pads a bare 10-digit number with a leading 0.
+ */
+fun normalizeNigerianPhone(raw: String): String {
+    var digits = raw.filter { it.isDigit() }
+    if (digits.startsWith("234") && digits.length > 10) {
+        digits = "0" + digits.removePrefix("234")
+    } else if (digits.length == 10 && !digits.startsWith("0")) {
+        digits = "0$digits"
+    }
+    return digits.take(11)
+}
+
 fun detectNigerianNetwork(phone: String): String? {
     val digits = phone.filter { it.isDigit() }
     if (digits.length != 11 || !digits.startsWith("0")) return null
@@ -154,9 +169,7 @@ fun AirtimeModuleScreen(
                     uri, arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER), null, null, null
                 )?.use { c ->
                     if (c.moveToFirst()) {
-                        var num = (c.getString(0) ?: "").filter { it.isDigit() || it == '+' }
-                        if (num.startsWith("+234")) num = "0" + num.substring(4)
-                        phoneNumber = num.filter { it.isDigit() }.take(11)
+                        phoneNumber = normalizeNigerianPhone(c.getString(0) ?: "")
                     }
                 }
             }

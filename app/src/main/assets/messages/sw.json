@@ -600,5 +600,7 @@
   "notif_settings_updated": "Mipangilio ya arifa imesasishwa",
   "my_list_load_failed": "Imeshindwa kupakia orodha yangu",
   "remove_from_list_failed": "Imeshindwa kuondoa kwenye orodha",
-  "no_profile_selected": "Hakuna wasifu uliochaguliwa"
+  "no_profile_selected": "Hakuna wasifu uliochaguliwa",
+  "payment_success_message": "Asante kwa ununuzi wako! Usajili wako sasa umeanzishwa.",
+  "payment_verification_timeout": "Uthibitishaji wa malipo unachukua muda mrefu kuliko ilivyotarajiwa. Malipo yako yanaweza kuwa bado yanachakatwa. Tafadhali gusa Jaribu tena ili kuangalia tena."
 }

@@ -598,5 +598,7 @@
   "notif_settings_updated": "Marongero eziviso agadziridzwa",
   "my_list_load_failed": "Yatadza kurodha runyorwa rwangu",
   "remove_from_list_failed": "Yatadza kubvisa parunyorwa",
-  "no_profile_selected": "Hapana purofairi yasarudzwa"
+  "no_profile_selected": "Hapana purofairi yasarudzwa",
+  "payment_success_message": "Tinokutendai nekutenga kwenyu! Kunyoresa kwenyu kwave kushanda izvozvi.",
+  "payment_verification_timeout": "Kusimbiswa kwekubhadhara kuri kutora nguva yakareba kupfuura yaitarisirwa. Kubhadhara kwenyu kunogona kunge kuchiri kugadziriswa. Ndapota tinya Edzazve kuti utarisezve."
 }

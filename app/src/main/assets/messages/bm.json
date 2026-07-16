@@ -598,5 +598,7 @@
   "notif_settings_updated": "Kibaruya labɛnw kɔrɔla",
   "my_list_load_failed": "N ka lisi lajɛ ma se",
   "remove_from_list_failed": "Bɔli lisi la ma se",
-  "no_profile_selected": "Profili si ma sugandi"
+  "no_profile_selected": "Profili si ma sugandi",
+  "payment_success_message": "I ni ce i ka sanni la! I ka biabɔ sɛbɛn bɛ baara la sisan.",
+  "payment_verification_timeout": "Wari sara sɛgɛsɛgɛli bɛ waati janya ta ka tɛmɛ a ɲɛnabɔ kan. I ka wari sara bɛ se ka kɛ ka baara la halibi. Aw ye A digi «Segin a kan» ka lajɛ tuguni."
 }

@@ -49,6 +49,7 @@ import com.moreplex.moreplexplus.presentation.components.VtuProcessingOverlay
 import com.moreplex.moreplexplus.presentation.components.VtuErrorOverlay
 import com.moreplex.moreplexplus.presentation.airtime.networkVisual
 import com.moreplex.moreplexplus.presentation.airtime.detectNigerianNetwork
+import com.moreplex.moreplexplus.presentation.airtime.normalizeNigerianPhone
 import androidx.compose.foundation.lazy.LazyRow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -231,9 +232,7 @@ fun DataModuleScreen(
                     uri, arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER), null, null, null
                 )?.use { c ->
                     if (c.moveToFirst()) {
-                        var num = (c.getString(0) ?: "").filter { it.isDigit() || it == '+' }
-                        if (num.startsWith("+234")) num = "0" + num.substring(4)
-                        phoneNumber = num.filter { it.isDigit() }.take(11)
+                        phoneNumber = normalizeNigerianPhone(c.getString(0) ?: "")
                     }
                 }
             }
@@ -430,14 +429,18 @@ fun DataModuleScreen(
                                 onDismissRequest = { planExpanded = false },
                                 modifier = Modifier.background(Color(0xFF1A1A1A))
                             ) {
-                                allPlans.forEach { plan ->
-                                    DropdownMenuItem(
-                                        text = { Text(dataPlanLabel(plan), color = Color.White, fontSize = 14.sp) },
-                                        onClick = {
-                                            selectedPlan = plan
-                                            planExpanded = false
-                                        }
-                                    )
+                                // Bounded, lazy list so only visible rows compose even when a
+                                // network returns 50-100+ plans.
+                                LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
+                                    items(allPlans, key = { it.id }) { plan ->
+                                        DropdownMenuItem(
+                                            text = { Text(dataPlanLabel(plan), color = Color.White, fontSize = 14.sp) },
+                                            onClick = {
+                                                selectedPlan = plan
+                                                planExpanded = false
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }

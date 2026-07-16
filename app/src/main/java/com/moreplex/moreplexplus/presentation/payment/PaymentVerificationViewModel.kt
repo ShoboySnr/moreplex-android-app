@@ -44,10 +44,11 @@ class PaymentVerificationViewModel @Inject constructor(
                             val isPaid = paymentStatus.equals("Paid", ignoreCase = true)
                             if (isPaid) {
                                 preferencesManager.clearPaymentReference()
+                                // Store translation keys; the screen resolves them via tr().
                                 _uiState.value = _uiState.value.copy(
                                     isLoading = false,
                                     isSuccess = true,
-                                    message = "Thank you for your purchase! Your subscription is now active.",
+                                    message = "payment_success_message",
                                     paymentStatus = paymentStatus
                                 )
                                 return@launch
@@ -62,7 +63,7 @@ class PaymentVerificationViewModel @Inject constructor(
             _uiState.value = _uiState.value.copy(
                 isLoading = false,
                 isSuccess = false,
-                error = "Payment verification is taking longer than expected. Your payment may still be processing. Please tap Retry to check again."
+                error = "payment_verification_timeout"
             )
         }
     }

@@ -594,5 +594,7 @@
   "notif_settings_updated": "Emelitere ntọala ọkwa",
   "my_list_load_failed": "Enweghị ike ibu ndepụta m",
   "remove_from_list_failed": "Enweghị ike iwepụ na ndepụta",
-  "no_profile_selected": "Ahọrọghị profaịlụ"
+  "no_profile_selected": "Ahọrọghị profaịlụ",
+  "payment_success_message": "Daalụ maka ịzụ gị! Ndebanye aha gị arụọla ọrụ ugbu a.",
+  "payment_verification_timeout": "Nkwenye ịkwụ ụgwọ na-ewe oge karịa ka a tụrụ anya. Ịkwụ ụgwọ gị nwere ike ka na-arụ ọrụ. Biko pịa Nwaa ọzọ iji lelee ọzọ."
 }

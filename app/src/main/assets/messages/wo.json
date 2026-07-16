@@ -598,5 +598,7 @@
   "notif_settings_updated": "Paramètre yu yóbbal yeesal nañu ko",
   "my_list_load_failed": "Mënul yeb sama lim",
   "remove_from_list_failed": "Mënul dindi ci lim",
-  "no_profile_selected": "Amul profil bu ñu tànn"
+  "no_profile_selected": "Amul profil bu ñu tànn",
+  "payment_success_message": "Jërëjëf ci sa njënd! Sa abonema mu ngi dox léegi.",
+  "payment_verification_timeout": "Seetlu pay bi dafay yàgg lu ëpp li ñu xaar. Sa pay mën na di ci biir liggéey. Nangeen bësal «Jéemaat» ngir seetaat."
 }

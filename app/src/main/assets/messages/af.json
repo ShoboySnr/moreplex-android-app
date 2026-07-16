@@ -593,5 +593,7 @@
   "notif_settings_updated": "Kennisgewinginstellings bygewerk",
   "my_list_load_failed": "Kon nie my lys laai nie",
   "remove_from_list_failed": "Kon nie van lys verwyder nie",
-  "no_profile_selected": "Geen profiel gekies nie"
+  "no_profile_selected": "Geen profiel gekies nie",
+  "payment_success_message": "Dankie vir jou aankoop! Jou intekening is nou aktief.",
+  "payment_verification_timeout": "Betalingsverifikasie neem langer as verwag. Jou betaling word dalk nog verwerk. Tik Probeer weer om weer na te gaan."
 }

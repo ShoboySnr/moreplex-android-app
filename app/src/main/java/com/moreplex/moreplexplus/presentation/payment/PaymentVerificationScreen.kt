@@ -38,8 +38,13 @@ fun PaymentVerificationScreen(
     viewModel: PaymentVerificationViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val languageViewModel: com.moreplex.moreplexplus.presentation.more.LanguageViewModel = hiltViewModel()
+    val langState by languageViewModel.uiState.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
     var languageExpanded by remember { mutableStateOf(false) }
-    var selectedLanguage by remember { mutableStateOf(com.moreplex.moreplexplus.presentation.components.availableLanguages[0]) }
+    val selectedLanguage = com.moreplex.moreplexplus.presentation.components.availableLanguages
+        .firstOrNull { it.code == langState.currentLocale }
+        ?: com.moreplex.moreplexplus.presentation.components.availableLanguages[0]
     
     LaunchedEffect(paymentReference) {
         viewModel.verifyPayment(paymentReference)
@@ -113,8 +118,10 @@ fun PaymentVerificationScreen(
                                             )
                                         },
                                         onClick = {
-                                            selectedLanguage = language
                                             languageExpanded = false
+                                            languageViewModel.selectLanguage(language.code) {
+                                                (context as? android.app.Activity)?.recreate()
+                                            }
                                         },
                                         modifier = Modifier.background(
                                             if (selectedLanguage.code == language.code) 
@@ -204,7 +211,7 @@ fun PaymentVerificationScreen(
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = uiState.message,
+                        text = if (uiState.message.isNotBlank()) tr(uiState.message) else "",
                         fontSize = 16.sp,
                         color = Color(0xFF9CA3AF),
                         textAlign = TextAlign.Center
@@ -254,7 +261,7 @@ fun PaymentVerificationScreen(
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = uiState.error ?: "An error occurred",
+                        text = uiState.error?.let { tr(it) } ?: "",
                         fontSize = 16.sp,
                         color = Color(0xFF9CA3AF),
                         textAlign = TextAlign.Center

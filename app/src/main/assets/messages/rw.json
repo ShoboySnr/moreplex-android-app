@@ -596,5 +596,7 @@
   "notif_settings_updated": "Igenamiterere ry'amatangazo ryavuguruwe",
   "my_list_load_failed": "Gupakira urutonde rwanjye byanze",
   "remove_from_list_failed": "Gukura ku rutonde byanze",
-  "no_profile_selected": "Nta mwirondoro watoranijwe"
+  "no_profile_selected": "Nta mwirondoro watoranijwe",
+  "payment_success_message": "Urakoze kugura! Ifatabuguzi ryawe ubu rirakora.",
+  "payment_verification_timeout": "Kwemeza kwishyura biri gutwara igihe kirekire kuruta uko byari byitezwe. Kwishyura kwawe bishobora kuba bikiri gutunganywa. Nyamuneka kanda Ongera ugerageze kugira ngo ubisuzume bushya."
 }

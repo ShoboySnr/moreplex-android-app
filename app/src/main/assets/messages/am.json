@@ -598,5 +598,7 @@
   "notif_settings_updated": "የማሳወቂያ ቅንብሮች ተዘምነዋል",
   "my_list_load_failed": "የእኔን ዝርዝር መጫን አልተሳካም",
   "remove_from_list_failed": "ከዝርዝር ማስወገድ አልተሳካም",
-  "no_profile_selected": "ምንም መገለጫ አልተመረጠም"
+  "no_profile_selected": "ምንም መገለጫ አልተመረጠም",
+  "payment_success_message": "ስለ ግዢዎ እናመሰግናለን! የደንበኝነት ምዝገባዎ አሁን ገቢር ሆኗል።",
+  "payment_verification_timeout": "የክፍያ ማረጋገጫ ከተጠበቀው በላይ ጊዜ እየወሰደ ነው። ክፍያዎ አሁንም በሂደት ላይ ሊሆን ይችላል። እባክዎ እንደገና ለማረጋገጥ «እንደገና ሞክር» የሚለውን ይንኩ።"
 }

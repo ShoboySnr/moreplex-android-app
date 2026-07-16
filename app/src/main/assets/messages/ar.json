@@ -579,5 +579,7 @@
   "notif_settings_updated": "تم تحديث إعدادات الإشعارات",
   "my_list_load_failed": "فشل تحميل قائمتي",
   "remove_from_list_failed": "فشل الإزالة من القائمة",
-  "no_profile_selected": "لم يتم اختيار ملف شخصي"
+  "no_profile_selected": "لم يتم اختيار ملف شخصي",
+  "payment_success_message": "شكرًا لك على شرائك! اشتراكك مُفعَّل الآن.",
+  "payment_verification_timeout": "يستغرق التحقق من الدفع وقتًا أطول من المتوقع. قد تكون عملية الدفع لا تزال قيد المعالجة. يُرجى النقر على إعادة المحاولة للتحقق مرة أخرى."
 }

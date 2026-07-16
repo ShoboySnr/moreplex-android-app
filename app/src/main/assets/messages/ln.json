@@ -594,5 +594,7 @@
   "notif_settings_updated": "Ba paramètre ya bayebisi ebongisami",
   "my_list_load_failed": "Kozwa liste na ngai elongi te",
   "remove_from_list_failed": "Kolongola na liste elongi te",
-  "no_profile_selected": "Profil eponami te"
+  "no_profile_selected": "Profil eponami te",
+  "payment_success_message": "Matondi mpo na kosomba na yo! Bokomeli na yo ezali kosala sikoyo.",
+  "payment_verification_timeout": "Kondima ya lifuti ezali kozwa ntango molai koleka oyo ekanamaki. Lifuti na yo ekoki kozala naino na kosalema. Svp finá Meka lisusu mpo na kotala lisusu."
 }

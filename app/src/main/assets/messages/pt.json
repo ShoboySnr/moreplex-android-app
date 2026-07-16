@@ -598,5 +598,7 @@
   "notif_settings_updated": "Configurações de notificação atualizadas",
   "my_list_load_failed": "Falha ao carregar minha lista",
   "remove_from_list_failed": "Falha ao remover da lista",
-  "no_profile_selected": "Nenhum perfil selecionado"
+  "no_profile_selected": "Nenhum perfil selecionado",
+  "payment_success_message": "Obrigado pela sua compra! A sua subscrição está agora ativa.",
+  "payment_verification_timeout": "A verificação do pagamento está a demorar mais do que o esperado. O seu pagamento pode ainda estar a ser processado. Toque em Tentar novamente para verificar."
 }

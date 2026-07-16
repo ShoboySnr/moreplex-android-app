@@ -593,5 +593,7 @@
   "notif_settings_updated": "A ṣàtúnṣe ètò ìfitónilétí",
   "my_list_load_failed": "Kò ṣeé gbé àkójọ mi wọlé",
   "remove_from_list_failed": "Kò ṣeé yọ kúrò nínú àkójọ",
-  "no_profile_selected": "Kò sí profáìlì tí a yàn"
+  "no_profile_selected": "Kò sí profáìlì tí a yàn",
+  "payment_success_message": "O ṣeun fún rírà rẹ! Ìforúkọsílẹ̀ rẹ ti ń ṣiṣẹ́ báyìí.",
+  "payment_verification_timeout": "Ìjẹ́rìísí ìsanwó ń gba àkókò ju bí a ti retí lọ. Ìsanwó rẹ lè máa ṣiṣẹ́ síbẹ̀. Jọ̀wọ́ tẹ Gbìyànjú lẹ́ẹ̀kansi láti ṣàyẹ̀wò lẹ́ẹ̀kansi."
 }

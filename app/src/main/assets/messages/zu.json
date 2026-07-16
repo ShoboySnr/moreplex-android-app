@@ -596,5 +596,7 @@
   "notif_settings_updated": "Izilungiselelo zezaziso zibuyekeziwe",
   "my_list_load_failed": "Yehlulekile ukulayisha uhlu lwami",
   "remove_from_list_failed": "Yehlulekile ukususa ohlwini",
-  "no_profile_selected": "Akukho phrofayela ekhethiwe"
+  "no_profile_selected": "Akukho phrofayela ekhethiwe",
+  "payment_success_message": "Siyabonga ngokuthenga kwakho! Ukubhalisa kwakho sekusebenza manje.",
+  "payment_verification_timeout": "Ukuqinisekiswa kwenkokhelo kuthatha isikhathi eside kunalokho obekulindelekile. Inkokhelo yakho isengacutshungulwa. Sicela uthinte u-Zama futhi ukuze uhlole futhi."
 }

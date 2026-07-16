@@ -598,5 +598,7 @@
   "notif_settings_updated": "Wɔasesa amanneɛbɔ nhyehyɛeɛ",
   "my_list_load_failed": "Antumi antwe me list",
   "remove_from_list_failed": "Antumi anyi mfi list mu",
-  "no_profile_selected": "Wonyii profael biara"
+  "no_profile_selected": "Wonyii profael biara",
+  "payment_success_message": "Meda wo ase wɔ wo adetɔ no ho! Wo krataa a wode wo ho hyɛɛ mu no reyɛ adwuma seesei.",
+  "payment_verification_timeout": "Sika tua ho nhwehwɛmu regye bere kyɛn sɛnea wɔhwɛ kwan. Ebia wɔda so reyɛ wo sika tua no ho adwuma. Yɛsrɛ wo, miamia «Sɔ hwɛ bio» na fa hwɛ bio."
 }

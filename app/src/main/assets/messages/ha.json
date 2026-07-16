@@ -582,5 +582,7 @@
   "notif_settings_updated": "An sabunta saitunan sanarwa",
   "my_list_load_failed": "An kasa loda jeri na",
   "remove_from_list_failed": "An kasa cire daga jeri",
-  "no_profile_selected": "Babu bayanin martaba da aka zaba"
+  "no_profile_selected": "Babu bayanin martaba da aka zaba",
+  "payment_success_message": "Na gode da sayenka! Rijistarka yanzu tana aiki.",
+  "payment_verification_timeout": "Tabbatar da biyan kuɗi yana ɗaukar lokaci fiye da yadda ake tsammani. Wataƙila ana ci gaba da sarrafa biyanka. Da fatan za a danna Sake gwadawa don sake dubawa."
 }

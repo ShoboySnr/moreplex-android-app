@@ -776,5 +776,7 @@
   "notif_settings_updated": "Notification settings updated successfully",
   "my_list_load_failed": "Failed to load my list",
   "remove_from_list_failed": "Failed to remove from list",
-  "no_profile_selected": "No profile selected"
+  "no_profile_selected": "No profile selected",
+  "payment_success_message": "Thank you for your purchase! Your subscription is now active.",
+  "payment_verification_timeout": "Payment verification is taking longer than expected. Your payment may still be processing. Please tap Retry to check again."
 }

@@ -594,5 +594,7 @@
   "notif_settings_updated": "Iisetingi zezaziso zihlaziyiwe",
   "my_list_load_failed": "Ayiphumelelanga ukulayisha uluhlu lwam",
   "remove_from_list_failed": "Ayiphumelelanga ukususa eluhlwini",
-  "no_profile_selected": "Akukho profayile ekhethiweyo"
+  "no_profile_selected": "Akukho profayile ekhethiweyo",
+  "payment_success_message": "Enkosi ngokuthenga kwakho! Ubhaliso lwakho ngoku luyasebenza.",
+  "payment_verification_timeout": "Ukuqinisekiswa kwentlawulo kuthatha ixesha elide kunokulindelekileyo. Intlawulo yakho isenokuba isaqhutywa. Nceda ucofe uZama kwakhona ukuze ukhangele kwakhona."
 }

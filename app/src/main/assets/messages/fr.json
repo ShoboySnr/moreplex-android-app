@@ -567,5 +567,7 @@
   "notif_settings_updated": "Paramètres de notification mis à jour",
   "my_list_load_failed": "Échec du chargement de ma liste",
   "remove_from_list_failed": "Échec de la suppression de la liste",
-  "no_profile_selected": "Aucun profil sélectionné"
+  "no_profile_selected": "Aucun profil sélectionné",
+  "payment_success_message": "Merci pour votre achat ! Votre abonnement est maintenant actif.",
+  "payment_verification_timeout": "La vérification du paiement prend plus de temps que prévu. Votre paiement est peut-être encore en cours de traitement. Veuillez appuyer sur Réessayer pour vérifier à nouveau."
 }
