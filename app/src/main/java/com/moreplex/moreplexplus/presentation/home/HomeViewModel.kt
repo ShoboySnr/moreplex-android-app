@@ -69,19 +69,20 @@ class HomeViewModel @Inject constructor(
     private val getAdBannersUseCase: GetAdBannersUseCase,
     private val userRepository: com.moreplex.moreplexplus.domain.repository.UserRepository,
     private val movieRepository: com.moreplex.moreplexplus.domain.repository.MovieRepository,
-    private val preferencesManager: PreferencesManager
+    private val preferencesManager: PreferencesManager,
+    private val localizationManager: com.moreplex.moreplexplus.core.i18n.LocalizationManager
 ) : ViewModel() {
 
     fun addToMyList(movie: Movie) {
         viewModelScope.launch {
             val profileId = preferencesManager.profileId.first()
             if (profileId.isNullOrBlank()) {
-                _uiState.update { it.copy(listActionMessage = "Select a profile first") }
+                _uiState.update { it.copy(listActionMessage = localizationManager.tr("select_profile_first")) }
                 return@launch
             }
             userRepository.addToMyList(profileId, movie.slug).fold(
-                onSuccess = { _uiState.update { it.copy(listActionMessage = "Added to My List") } },
-                onFailure = { e -> _uiState.update { it.copy(listActionMessage = e.message ?: "Could not add to My List") } }
+                onSuccess = { _uiState.update { it.copy(listActionMessage = localizationManager.tr("added_to_my_list")) } },
+                onFailure = { e -> _uiState.update { it.copy(listActionMessage = e.message ?: localizationManager.tr("could_not_add_to_list")) } }
             )
         }
     }
@@ -117,7 +118,7 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             val profileId = preferencesManager.profileId.first()
             if (profileId.isNullOrBlank()) {
-                _uiState.update { it.copy(listActionMessage = "Select a profile first") }
+                _uiState.update { it.copy(listActionMessage = localizationManager.tr("select_profile_first")) }
                 return@launch
             }
             // Optimistic flip so the heart + count react instantly.

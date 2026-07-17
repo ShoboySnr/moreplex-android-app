@@ -25,11 +25,11 @@ fun MyProfileScreen(
     onNavigateToSetting: (String) -> Unit = {}
 ) {
     val items = listOf(
-        ProfileMenuItem("Personal Information", "View and edit your profile details", Icons.Default.Person, "personal_information"),
-        ProfileMenuItem("Device Keys", "Manage paired device activation keys", Icons.Default.Key, "device_keys"),
-        ProfileMenuItem("Decoders", "Manage your set-top box decoders", Icons.Default.SettingsRemote, "decoders"),
-        ProfileMenuItem("Subscription", "View your active subscription", Icons.Default.CardMembership, "subscriptions"),
-        ProfileMenuItem("Reset Password", "Change your account password", Icons.Default.Lock, "reset_password")
+        ProfileMenuItem(tr("personal_information"), tr("profile_personal_desc"), Icons.Default.Person, "personal_information"),
+        ProfileMenuItem(tr("device_keys"), tr("device_keys_desc"), Icons.Default.Key, "device_keys"),
+        ProfileMenuItem(tr("decoders"), tr("decoders_desc"), Icons.Default.SettingsRemote, "decoders"),
+        ProfileMenuItem(tr("subscription"), tr("subscription_desc"), Icons.Default.CardMembership, "subscriptions"),
+        ProfileMenuItem(tr("reset_password"), tr("reset_password_desc"), Icons.Default.Lock, "reset_password")
     )
 
     Scaffold(

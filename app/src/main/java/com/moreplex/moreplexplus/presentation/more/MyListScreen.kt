@@ -84,7 +84,7 @@ fun MyListScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = uiState.error ?: "An error occurred",
+                            text = uiState.error ?: tr("an_error_occurred"),
                             color = Color.White,
                             textAlign = TextAlign.Center
                         )

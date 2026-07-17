@@ -98,7 +98,7 @@ fun DeviceKeysScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = uiState.error ?: "An error occurred",
+                            text = uiState.error ?: tr("an_error_occurred"),
                             color = Color.White
                         )
                         Spacer(modifier = Modifier.height(16.dp))
@@ -160,7 +160,7 @@ private fun DeviceKeyCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = deviceKey.deviceName ?: "Unknown Device",
+                        text = deviceKey.deviceName ?: tr("unknown_device"),
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White

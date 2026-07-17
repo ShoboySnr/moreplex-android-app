@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.more
 
+import com.moreplex.moreplexplus.core.i18n.LocalizationManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moreplex.moreplexplus.domain.repository.UserRepository
@@ -16,7 +17,8 @@ data class ContactUsUiState(
 
 @HiltViewModel
 class ContactUsViewModel @Inject constructor(
-    private val userRepository: UserRepository
+    private val userRepository: UserRepository,
+    private val localizationManager: LocalizationManager
 ) : ViewModel() {
     
     private val _uiState = MutableStateFlow(ContactUsUiState())
@@ -30,7 +32,7 @@ class ContactUsViewModel @Inject constructor(
             if (name.isBlank() || email.isBlank() || subject.isBlank() || message.isBlank()) {
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
-                    error = "All fields are required"
+                    error = localizationManager.tr("all_fields_required")
                 )
                 return@launch
             }
@@ -38,7 +40,7 @@ class ContactUsViewModel @Inject constructor(
             if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
-                    error = "Please enter a valid email address"
+                    error = localizationManager.tr("valid_email_required")
                 )
                 return@launch
             }
@@ -47,13 +49,13 @@ class ContactUsViewModel @Inject constructor(
                 onSuccess = {
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        successMessage = "Message sent successfully. We'll get back to you soon!"
+                        successMessage = localizationManager.tr("message_sent_success")
                     )
                 },
                 onFailure = { error ->
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        error = error.message ?: "Failed to send message"
+                        error = error.message ?: localizationManager.tr("message_send_failed")
                     )
                 }
             )

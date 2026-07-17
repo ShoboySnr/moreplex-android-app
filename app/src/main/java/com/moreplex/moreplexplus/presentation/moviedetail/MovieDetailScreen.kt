@@ -546,7 +546,7 @@ private fun MovieDetailContent(
                             .padding(horizontal = 16.dp)
                     ) {
                         MovieSection(
-                            title = "More on ${movie.title}",
+                            title = tr("more_on") + " ${movie.title}",
                             movies = relatedMovies,
                             onMovieClick = onMovieClick
                         )

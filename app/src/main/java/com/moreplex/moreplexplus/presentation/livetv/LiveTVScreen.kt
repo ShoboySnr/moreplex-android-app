@@ -439,7 +439,7 @@ fun ChannelCard(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Surface(color = Color(0xFFE50914), shape = RoundedCornerShape(3.dp)) {
                             Text(
-                                text = "NOW",
+                                text = tr("now_badge"),
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White,
@@ -457,7 +457,7 @@ fun ChannelCard(
                     if (upNext != null) {
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "Next: ${upNext.title ?: ""}",
+                            text = tr("next_label") + ": ${upNext.title ?: ""}",
                             fontSize = 11.sp,
                             color = Color.Gray,
                             maxLines = 1,

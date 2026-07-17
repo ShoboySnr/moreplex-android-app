@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.home.components
 
+import com.moreplex.moreplexplus.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -37,7 +38,7 @@ fun MostWatchedSection(
     ) {
         // Section Title
         Text(
-            text = "Most Watched Movies",
+            text = tr("most_watched_movies"),
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
             color = Color.White,

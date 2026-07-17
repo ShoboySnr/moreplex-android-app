@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.auth.register
 
+import com.moreplex.moreplexplus.core.i18n.LocalizationManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moreplex.moreplexplus.core.util.Resource
@@ -21,7 +22,8 @@ data class RegisterUiState(
 
 @HiltViewModel
 class RegisterViewModel @Inject constructor(
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val localizationManager: LocalizationManager
 ) : ViewModel() {
     
     private val _uiState = MutableStateFlow(RegisterUiState())
@@ -71,7 +73,7 @@ class RegisterViewModel @Inject constructor(
                     }
                     is Resource.Error -> {
                         _uiState.value = RegisterUiState(
-                            error = result.message ?: "Registration failed"
+                            error = result.message ?: localizationManager.tr("registration_failed")
                         )
                     }
                 }
@@ -87,24 +89,24 @@ class RegisterViewModel @Inject constructor(
         password: String,
         confirmPassword: String
     ): String? {
-        if (firstname.isBlank()) return "First name is required"
-        if (firstname.length < 2) return "First name must be at least 2 characters"
+        if (firstname.isBlank()) return localizationManager.tr("first_name_required")
+        if (firstname.length < 2) return localizationManager.tr("first_name_min_length")
         
-        if (surname.isBlank()) return "Last name is required"
-        if (surname.length < 2) return "Last name must be at least 2 characters"
+        if (surname.isBlank()) return localizationManager.tr("last_name_required")
+        if (surname.length < 2) return localizationManager.tr("last_name_min_length")
         
-        if (email.isBlank()) return "Email is required"
+        if (email.isBlank()) return localizationManager.tr("email_required")
         if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
-            return "Invalid email format"
+            return localizationManager.tr("invalid_email_format")
         }
         
-        if (country.isBlank()) return "Country is required"
+        if (country.isBlank()) return localizationManager.tr("country_required")
         
-        if (password.isBlank()) return "Password is required"
-        if (password.length < 8) return "Password must be at least 8 characters"
+        if (password.isBlank()) return localizationManager.tr("password_required")
+        if (password.length < 8) return localizationManager.tr("password_min_length")
         
-        if (confirmPassword.isBlank()) return "Please confirm your password"
-        if (password != confirmPassword) return "Passwords do not match"
+        if (confirmPassword.isBlank()) return localizationManager.tr("please_confirm_password")
+        if (password != confirmPassword) return localizationManager.tr("passwords_do_not_match")
         
         return null
     }

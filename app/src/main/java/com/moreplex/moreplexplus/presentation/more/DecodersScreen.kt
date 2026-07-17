@@ -98,7 +98,7 @@ fun DecodersScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = uiState.error ?: "An error occurred",
+                            text = uiState.error ?: tr("an_error_occurred"),
                             color = Color.White
                         )
                         Spacer(modifier = Modifier.height(16.dp))

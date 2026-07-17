@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.payment
 
+import com.moreplex.moreplexplus.core.i18n.tr
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -40,7 +41,7 @@ fun PaymentWebViewScreen(
             TopAppBar(
                 title = {
                     Text(
-                        "Complete Payment",
+                        tr("complete_payment"),
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp
@@ -147,7 +148,7 @@ fun PaymentWebViewScreen(
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
-                            "Loading payment page...",
+                            tr("loading_payment_page"),
                             color = Color.White,
                             fontSize = 14.sp
                         )

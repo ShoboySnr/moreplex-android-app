@@ -114,7 +114,7 @@ fun CategoryDetailScreen(
                         verticalArrangement = Arrangement.Center
                     ) {
                         Text(
-                            text = uiState.error ?: "An error occurred",
+                            text = uiState.error ?: tr("an_error_occurred"),
                             color = Color.Red,
                             fontSize = 16.sp
                         )

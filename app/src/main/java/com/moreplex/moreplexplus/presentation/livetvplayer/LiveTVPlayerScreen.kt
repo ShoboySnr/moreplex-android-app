@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -165,17 +166,6 @@ fun LiveTVPlayerScreen(
         }
     }
     
-    LaunchedEffect(exoPlayer) {
-        while (true) {
-            delay(1000)
-            if (exoPlayer.isPlaying) {
-                viewModel.updatePlaybackState(
-                    currentPosition = exoPlayer.currentPosition / 1000
-                )
-            }
-        }
-    }
-    
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -243,24 +233,70 @@ private fun LiveTVPlayerContent(
         
         BackButton(onClick = onBackClick)
 
-        // Channel name + LIVE badge.
-        Row(
+        // Channel name + LIVE badge, plus EPG "now / next" from the loaded program guide.
+        // Programs change on the scale of minutes, so refresh the "now playing" every 30s
+        // (far cheaper than the old per-second position loop, which nothing displayed).
+        var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
+        LaunchedEffect(channel.slug) {
+            while (true) {
+                delay(30_000)
+                nowMillis = System.currentTimeMillis()
+            }
+        }
+        val nowPlaying = remember(channel, nowMillis) { channel.nowPlaying }
+        val upNext = remember(channel, nowMillis) { channel.upNext }
+
+        Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .statusBarsPadding()
                 .fillMaxWidth()
-                .padding(top = 14.dp, start = 64.dp, end = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(top = 14.dp, start = 64.dp, end = 16.dp)
         ) {
-            Text(
-                text = channel.title,
-                color = Color.White,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                modifier = Modifier.weight(1f)
-            )
-            LiveBadge()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = channel.title,
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f)
+                )
+                LiveBadge()
+            }
+
+            nowPlaying?.title?.let { nowTitle ->
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .background(Color(0xFFE50914), RoundedCornerShape(3.dp))
+                            .padding(horizontal = 5.dp, vertical = 1.dp)
+                    ) {
+                        Text(tr("now_badge"), fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    }
+                    Text(
+                        text = nowTitle,
+                        fontSize = 13.sp,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                upNext?.title?.let { nextTitle ->
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = tr("next_label") + ": $nextTitle",
+                        fontSize = 11.sp,
+                        color = Color.Gray,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
         }
 
         if (uiState.isBuffering) {
