@@ -1,14 +1,25 @@
 package com.moreplex.moreplexplus
 
 import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Bundle
+import android.view.View
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.android.play.core.appupdate.AppUpdateInfo
@@ -23,8 +34,15 @@ import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
 
+    private companion object {
+        const val HOME_URL = "https://moreplex.com"
+    }
+
     private lateinit var appUpdateManager: AppUpdateManager
+    private lateinit var swipeRefreshLayout: SwipeRefreshLayout
+    private lateinit var errorView: View
     private val updateRequestCode = 500
+    private var loadFailed = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -35,12 +53,28 @@ class MainActivity : AppCompatActivity() {
         appUpdateManager = AppUpdateManagerFactory.create(this)
         checkForAppUpdates()
 
-        val swipeRefreshLayout = findViewById<SwipeRefreshLayout>(R.id.swipeRefreshLayout)
+        swipeRefreshLayout = findViewById(R.id.swipeRefreshLayout)
+        errorView = findViewById(R.id.errorView)
+        val rootLayout = findViewById<View>(R.id.rootLayout)
         val webView = findViewById<WebView>(R.id.webView)
-        
+
         // Set background color to black
         webView.setBackgroundColor(android.graphics.Color.BLACK)
         swipeRefreshLayout.setBackgroundColor(android.graphics.Color.BLACK)
+
+        // Edge-to-edge is enforced with no opt-out from API 36
+        ViewCompat.setOnApplyWindowInsetsListener(rootLayout) { view, windowInsets ->
+            val bars = windowInsets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            view.updatePadding(
+                left = bars.left,
+                top = bars.top,
+                right = bars.right,
+                bottom = bars.bottom
+            )
+            WindowInsetsCompat.CONSUMED
+        }
 
         // Basic WebView setup
         webView.settings.apply {
@@ -57,38 +91,97 @@ class MainActivity : AppCompatActivity() {
             useWideViewPort = true
             loadWithOverviewMode = true
             
-            // Allow content access
-            allowContentAccess = true
-            allowFileAccess = true
-            
-            // Allow mixed content
-            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+            // Deny content access
+            allowContentAccess = false
+            allowFileAccess = false
+
+            // Disallow mixed content
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
         }
         
-        // Simple WebViewClient
-        webView.webViewClient = WebViewClient()
-
-        // Load the website
-        webView.loadUrl("https://moreplex.com")
-
-        // Handle back button
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+        // Handle back button. Stays disabled with no page history so the system keeps
+        // ownership of back, preserving the predictive back animation.
+        val backCallback = object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() {
                 if (webView.canGoBack()) {
                     webView.goBack()
                 } else {
-                    finish()
+                    isEnabled = false
                 }
             }
-        })
+        }
+        onBackPressedDispatcher.addCallback(this, backCallback)
+
+        webView.webViewClient = object : WebViewClient() {
+            override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+                super.doUpdateVisitedHistory(view, url, isReload)
+                backCallback.isEnabled = view.canGoBack()
+            }
+
+            override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+                super.onPageStarted(view, url, favicon)
+                loadFailed = false
+            }
+
+            override fun onPageFinished(view: WebView, url: String) {
+                super.onPageFinished(view, url)
+                swipeRefreshLayout.isRefreshing = false
+                if (loadFailed) showError() else showContent()
+            }
+
+            override fun onReceivedError(
+                view: WebView,
+                request: WebResourceRequest,
+                error: WebResourceError
+            ) {
+                super.onReceivedError(view, request, error)
+                // Subresource failures shouldn't replace the whole page
+                if (request.isForMainFrame) {
+                    loadFailed = true
+                    swipeRefreshLayout.isRefreshing = false
+                    showError()
+                }
+            }
+        }
+
+        // The WebView can't render downloads, so hand them to the browser
+        webView.setDownloadListener { url, _, _, _, _ ->
+            openInBrowser(url)
+        }
+
+        errorView.findViewById<Button>(R.id.retryButton).setOnClickListener {
+            showContent()
+            webView.reload()
+        }
+
+        // Load the website
+        webView.loadUrl(HOME_URL)
 
         // Setup pull-to-refresh
         swipeRefreshLayout.setOnRefreshListener {
             webView.reload()
-            swipeRefreshLayout.isRefreshing = false
         }
     }
-    
+
+    private fun showError() {
+        errorView.visibility = View.VISIBLE
+        swipeRefreshLayout.visibility = View.GONE
+    }
+
+    private fun showContent() {
+        errorView.visibility = View.GONE
+        swipeRefreshLayout.visibility = View.VISIBLE
+    }
+
+    private fun openInBrowser(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            Toast.makeText(this, R.string.download_started, Toast.LENGTH_SHORT).show()
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(this, R.string.download_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
     /**
      * Checks for app updates using the Play Core library
      */
@@ -113,12 +206,12 @@ class MainActivity : AppCompatActivity() {
      */
     private fun showUpdateDialog(appUpdateInfo: AppUpdateInfo) {
         AlertDialog.Builder(this)
-            .setTitle("Update Available")
-            .setMessage("A new version of Moreplex Plus is available. Would you like to update now?")
-            .setPositiveButton("Update") { _, _ ->
+            .setTitle(R.string.update_title)
+            .setMessage(R.string.update_message)
+            .setPositiveButton(R.string.update_action) { _, _ ->
                 startFlexibleUpdate(appUpdateInfo)
             }
-            .setNegativeButton("Later", null)
+            .setNegativeButton(R.string.update_later, null)
             .setCancelable(true)
             .show()
     }
@@ -176,9 +269,9 @@ class MainActivity : AppCompatActivity() {
      */
     private fun showCompletionDialog() {
         AlertDialog.Builder(this)
-            .setTitle("Update Downloaded")
-            .setMessage("Update has been downloaded. Install now?")
-            .setPositiveButton("Install") { _, _ ->
+            .setTitle(R.string.update_downloaded_title)
+            .setMessage(R.string.update_downloaded_message)
+            .setPositiveButton(R.string.update_install) { _, _ ->
                 appUpdateManager.completeUpdate()
             }
             .setCancelable(false)

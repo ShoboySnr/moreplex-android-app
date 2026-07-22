@@ -1,3 +1,18 @@
 <resources>
     <string name="app_name">Moreplex+</string>
+
+    <string name="error_title">Can\'t reach Moreplex</string>
+    <string name="error_message">Check your internet connection and try again.</string>
+    <string name="error_retry">Retry</string>
+
+    <string name="update_title">Update Available</string>
+    <string name="update_message">A new version of Moreplex Plus is available. Would you like to update now?</string>
+    <string name="update_action">Update</string>
+    <string name="update_later">Later</string>
+    <string name="update_downloaded_title">Update Downloaded</string>
+    <string name="update_downloaded_message">Update has been downloaded. Install now?</string>
+    <string name="update_install">Install</string>
+
+    <string name="download_started">Opening download in your browser…</string>
+    <string name="download_failed">Couldn\'t open this download.</string>
 </resources>

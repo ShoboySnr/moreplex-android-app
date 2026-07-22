@@ -1,4 +1,4 @@
-package com.example.moreplexplus
+package com.moreplex.moreplexplus
 
 import org.junit.Test
 
