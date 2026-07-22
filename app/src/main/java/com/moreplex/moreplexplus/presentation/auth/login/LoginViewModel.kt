@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.auth.login
 
+import com.moreplex.moreplexplus.core.i18n.LocalizationManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moreplex.moreplexplus.core.util.Resource
@@ -19,7 +20,8 @@ import javax.inject.Inject
 class LoginViewModel @Inject constructor(
     private val loginUseCase: LoginUseCase,
     private val logoutUseCase: LogoutUseCase,
-    private val preferencesManager: PreferencesManager
+    private val preferencesManager: PreferencesManager,
+    private val localizationManager: LocalizationManager
 ) : ViewModel() {
     
     private val _state = MutableStateFlow(LoginState())
@@ -52,7 +54,7 @@ class LoginViewModel @Inject constructor(
                     }
                     is Resource.Error -> {
                         _state.value = LoginState(
-                            error = result.message ?: "An unexpected error occurred"
+                            error = result.message ?: localizationManager.tr("unexpected_error")
                         )
                     }
                 }

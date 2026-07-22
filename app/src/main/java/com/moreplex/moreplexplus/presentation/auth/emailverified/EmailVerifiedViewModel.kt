@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.auth.emailverified
 
+import com.moreplex.moreplexplus.core.i18n.LocalizationManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moreplex.moreplexplus.domain.repository.AuthRepository
@@ -20,7 +21,8 @@ data class EmailVerifiedUiState(
 
 @HiltViewModel
 class EmailVerifiedViewModel @Inject constructor(
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val localizationManager: LocalizationManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(EmailVerifiedUiState())
@@ -45,7 +47,7 @@ class EmailVerifiedViewModel @Inject constructor(
                         _uiState.value = _uiState.value.copy(
                             isLoading = false,
                             isSuccess = false,
-                            error = result.message ?: "Verification failed"
+                            error = result.message ?: localizationManager.tr("verification_failed")
                         )
                     }
                     is Resource.Loading -> {

@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.transactions
 
+import com.moreplex.moreplexplus.core.i18n.LocalizationManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moreplex.moreplexplus.data.local.preferences.PreferencesManager
@@ -29,7 +30,8 @@ data class TransactionHistoryUiState(
 @HiltViewModel
 class TransactionHistoryViewModel @Inject constructor(
     private val api: MoreplexApiService,
-    private val preferencesManager: PreferencesManager
+    private val preferencesManager: PreferencesManager,
+    private val localizationManager: LocalizationManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(TransactionHistoryUiState())
@@ -50,7 +52,7 @@ class TransactionHistoryViewModel @Inject constructor(
             _uiState.update { it.copy(isLoading = true, error = null) }
             fetch(1)?.let { (items, hasMore) ->
                 _uiState.update { it.copy(isLoading = false, transactions = items, hasMore = hasMore) }
-            } ?: _uiState.update { it.copy(isLoading = false, error = "Could not load transactions") }
+            } ?: _uiState.update { it.copy(isLoading = false, error = localizationManager.tr("failed_load_transactions")) }
         }
     }
 

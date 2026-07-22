@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.profiles
 
+import com.moreplex.moreplexplus.core.i18n.LocalizationManager
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -21,7 +22,8 @@ data class ManageProfileState(
 
 @HiltViewModel
 class ManageProfileViewModel @Inject constructor(
-    private val profileRepository: ProfileRepository
+    private val profileRepository: ProfileRepository,
+    private val localizationManager: LocalizationManager
 ) : ViewModel() {
     
     private val _state = MutableStateFlow(ManageProfileState())
@@ -45,7 +47,7 @@ class ManageProfileViewModel @Inject constructor(
                 },
                 onFailure = { error ->
                     _state.value = ManageProfileState(
-                        error = error.message ?: "Failed to create profile"
+                        error = error.message ?: localizationManager.tr("failed_create_profile")
                     )
                 }
             )
@@ -71,7 +73,7 @@ class ManageProfileViewModel @Inject constructor(
                 },
                 onFailure = { error ->
                     _state.value = ManageProfileState(
-                        error = error.message ?: "Failed to update profile"
+                        error = error.message ?: localizationManager.tr("failed_update_profile")
                     )
                 }
             )
@@ -89,7 +91,7 @@ class ManageProfileViewModel @Inject constructor(
                 },
                 onFailure = { error ->
                     _state.value = ManageProfileState(
-                        error = error.message ?: "Failed to delete profile"
+                        error = error.message ?: localizationManager.tr("failed_delete_profile")
                     )
                 }
             )

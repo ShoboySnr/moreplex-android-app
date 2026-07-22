@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.more
 
+import com.moreplex.moreplexplus.core.i18n.LocalizationManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moreplex.moreplexplus.data.local.preferences.PreferencesManager
@@ -27,7 +28,8 @@ data class PersonalInformationUiState(
 class PersonalInformationViewModel @Inject constructor(
     private val profileRepository: ProfileRepository,
     private val userRepository: UserRepository,
-    private val preferencesManager: PreferencesManager
+    private val preferencesManager: PreferencesManager,
+    private val localizationManager: LocalizationManager
 ) : ViewModel() {
     
     private val _uiState = MutableStateFlow(PersonalInformationUiState())
@@ -60,7 +62,7 @@ class PersonalInformationViewModel @Inject constructor(
                 onFailure = { error ->
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        error = error.message ?: "Failed to load profiles"
+                        error = error.message ?: localizationManager.tr("failed_load_profiles")
                     )
                 }
             )
@@ -75,7 +77,7 @@ class PersonalInformationViewModel @Inject constructor(
             if (name.isBlank()) {
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
-                    error = "Profile name is required"
+                    error = localizationManager.tr("profile_name_required")
                 )
                 return@launch
             }
@@ -84,7 +86,7 @@ class PersonalInformationViewModel @Inject constructor(
                 onSuccess = {
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        successMessage = "Profile updated successfully"
+                        successMessage = localizationManager.tr("profile_updated")
                     )
                     // Reload profiles
                     loadProfiles()
@@ -92,7 +94,7 @@ class PersonalInformationViewModel @Inject constructor(
                 onFailure = { error ->
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        error = error.message ?: "Failed to update profile"
+                        error = error.message ?: localizationManager.tr("failed_update_profile")
                     )
                 }
             )
@@ -107,7 +109,7 @@ class PersonalInformationViewModel @Inject constructor(
             if (name.isBlank()) {
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
-                    error = "Profile name is required"
+                    error = localizationManager.tr("profile_name_required")
                 )
                 return@launch
             }
@@ -116,7 +118,7 @@ class PersonalInformationViewModel @Inject constructor(
                 onSuccess = {
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        successMessage = "Profile created successfully"
+                        successMessage = localizationManager.tr("profile_created")
                     )
                     // Reload profiles
                     loadProfiles()
@@ -124,7 +126,7 @@ class PersonalInformationViewModel @Inject constructor(
                 onFailure = { error ->
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        error = error.message ?: "Failed to create profile"
+                        error = error.message ?: localizationManager.tr("failed_create_profile")
                     )
                 }
             )
@@ -139,7 +141,7 @@ class PersonalInformationViewModel @Inject constructor(
                 onSuccess = {
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        successMessage = "Profile deleted successfully"
+                        successMessage = localizationManager.tr("profile_deleted")
                     )
                     // Reload profiles
                     loadProfiles()
@@ -147,7 +149,7 @@ class PersonalInformationViewModel @Inject constructor(
                 onFailure = { error ->
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        error = error.message ?: "Failed to delete profile"
+                        error = error.message ?: localizationManager.tr("failed_delete_profile")
                     )
                 }
             )
@@ -169,7 +171,7 @@ class PersonalInformationViewModel @Inject constructor(
                 onFailure = { error ->
                     _uiState.value = _uiState.value.copy(
                         isRequestingInfo = false,
-                        error = error.message ?: "Failed to request personal information"
+                        error = error.message ?: localizationManager.tr("failed_request_personal_info")
                     )
                 }
             )

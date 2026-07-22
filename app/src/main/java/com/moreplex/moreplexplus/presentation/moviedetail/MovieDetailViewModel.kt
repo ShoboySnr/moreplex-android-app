@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.moviedetail
 
+import com.moreplex.moreplexplus.core.i18n.LocalizationManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moreplex.moreplexplus.core.util.EpisodeCache
@@ -51,7 +52,8 @@ class MovieDetailViewModel @Inject constructor(
     private val userRepository: UserRepository,
     private val downloadRepository: DownloadRepository,
     private val preferencesManager: PreferencesManager,
-    private val episodeCache: EpisodeCache
+    private val episodeCache: EpisodeCache,
+    private val localizationManager: LocalizationManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MovieDetailUiState())
@@ -79,7 +81,7 @@ class MovieDetailViewModel @Inject constructor(
                     if (movie.type == "series") loadSeasons(slug)
                 },
                 onFailure = { e ->
-                    _uiState.update { it.copy(isLoading = false, error = e.message ?: "Failed to load movie") }
+                    _uiState.update { it.copy(isLoading = false, error = e.message ?: localizationManager.tr("failed_load_movie")) }
                 }
             )
         }

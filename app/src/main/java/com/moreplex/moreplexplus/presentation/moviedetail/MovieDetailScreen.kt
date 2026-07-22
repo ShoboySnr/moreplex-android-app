@@ -128,7 +128,7 @@ fun MovieDetailScreen(
                 verticalArrangement = Arrangement.Center
             ) {
                 Text(
-                    text = uiState.error ?: "Error loading movie",
+                    text = uiState.error ?: tr("failed_load_movie"),
                     color = Color.White,
                     fontSize = 16.sp
                 )

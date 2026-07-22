@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.more
 
+import com.moreplex.moreplexplus.core.i18n.LocalizationManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moreplex.moreplexplus.domain.model.ActiveSession
@@ -18,7 +19,8 @@ data class SecurityUiState(
 
 @HiltViewModel
 class SecurityViewModel @Inject constructor(
-    private val userRepository: UserRepository
+    private val userRepository: UserRepository,
+    private val localizationManager: LocalizationManager
 ) : ViewModel() {
     
     private val _uiState = MutableStateFlow(SecurityUiState())
@@ -42,7 +44,7 @@ class SecurityViewModel @Inject constructor(
                 onFailure = { error ->
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        error = error.message ?: "Failed to load active sessions"
+                        error = error.message ?: localizationManager.tr("failed_load_sessions")
                     )
                 }
             )
@@ -57,13 +59,13 @@ class SecurityViewModel @Inject constructor(
                 onSuccess = {
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        successMessage = "Password changed successfully"
+                        successMessage = localizationManager.tr("password_changed")
                     )
                 },
                 onFailure = { error ->
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        error = error.message ?: "Failed to change password"
+                        error = error.message ?: localizationManager.tr("failed_change_password")
                     )
                 }
             )
@@ -78,7 +80,7 @@ class SecurityViewModel @Inject constructor(
                 onSuccess = {
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        successMessage = "Session signed out successfully"
+                        successMessage = localizationManager.tr("session_signed_out")
                     )
                     // Reload sessions
                     loadActiveSessions()
@@ -86,7 +88,7 @@ class SecurityViewModel @Inject constructor(
                 onFailure = { error ->
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        error = error.message ?: "Failed to sign out session"
+                        error = error.message ?: localizationManager.tr("failed_signout_session")
                     )
                 }
             )
@@ -101,7 +103,7 @@ class SecurityViewModel @Inject constructor(
                 onSuccess = {
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        successMessage = "All sessions signed out successfully"
+                        successMessage = localizationManager.tr("all_sessions_signed_out")
                     )
                     // Reload sessions
                     loadActiveSessions()
@@ -109,7 +111,7 @@ class SecurityViewModel @Inject constructor(
                 onFailure = { error ->
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        error = error.message ?: "Failed to sign out all sessions"
+                        error = error.message ?: localizationManager.tr("failed_signout_all")
                     )
                 }
             )

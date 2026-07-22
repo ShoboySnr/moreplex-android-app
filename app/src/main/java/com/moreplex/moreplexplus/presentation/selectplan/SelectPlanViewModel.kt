@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.selectplan
 
+import com.moreplex.moreplexplus.core.i18n.LocalizationManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.gson.Gson
@@ -62,7 +63,8 @@ data class SelectPlanUiState(
 class SelectPlanViewModel @Inject constructor(
     private val apiService: MoreplexApiService,
     private val preferencesManager: PreferencesManager,
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val localizationManager: LocalizationManager
 ) : ViewModel() {
     
     private val _uiState = MutableStateFlow(SelectPlanUiState())
@@ -134,7 +136,7 @@ class SelectPlanViewModel @Inject constructor(
                     if (packages.isEmpty() && packagesResponse.data == null) {
                         // API returned null data - show error message
                         _uiState.value = SelectPlanUiState(
-                            error = "No subscription packages available at the moment. Please contact support or try again later."
+                            error = localizationManager.tr("no_packages_available")
                         )
                     } else {
                         _uiState.value = SelectPlanUiState(packages = packages)
@@ -157,7 +159,7 @@ class SelectPlanViewModel @Inject constructor(
                 }
             } catch (e: Exception) {
                 _uiState.value = SelectPlanUiState(
-                    error = e.message ?: "An error occurred while loading packages"
+                    error = e.message ?: localizationManager.tr("error_loading_packages")
                 )
             }
         }
@@ -186,7 +188,7 @@ class SelectPlanViewModel @Inject constructor(
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     isProcessingPayment = false,
-                    error = "Unable to retrieve user information. Please try again."
+                    error = localizationManager.tr("unable_retrieve_user_info")
                 )
                 return@launch
             }
@@ -194,7 +196,7 @@ class SelectPlanViewModel @Inject constructor(
             if (userEmail.isEmpty()) {
                 _uiState.value = _uiState.value.copy(
                     isProcessingPayment = false,
-                    error = "User email is empty. Please log in again."
+                    error = localizationManager.tr("user_email_empty")
                 )
                 return@launch
             }
@@ -295,7 +297,7 @@ class SelectPlanViewModel @Inject constructor(
                     preferencesManager.savePaymentReference(paymentResponse.data.paymentRef)
                     val paymentUrl = paymentResponse.data.redirectUrl ?: paymentResponse.data.approvalUrl ?: ""
                     if (paymentUrl.isNotEmpty()) onPaymentUrlReady(paymentUrl)
-                    else _uiState.value = _uiState.value.copy(isProcessingPayment = false, error = "Payment URL not available")
+                    else _uiState.value = _uiState.value.copy(isProcessingPayment = false, error = localizationManager.tr("payment_url_unavailable"))
                 } else {
                     val errorMessage = try {
                         val errorBody = response.errorBody()?.string()
@@ -307,7 +309,7 @@ class SelectPlanViewModel @Inject constructor(
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     isProcessingPayment = false,
-                    error = e.message ?: "An error occurred during payment initiation"
+                    error = e.message ?: localizationManager.tr("payment_init_error")
                 )
             }
         }
@@ -323,7 +325,7 @@ class SelectPlanViewModel @Inject constructor(
                     preferencesManager.savePaymentReference(paymentResponse.data.paymentRef)
                     val paymentUrl = paymentResponse.data.redirectUrl ?: paymentResponse.data.approvalUrl ?: ""
                     if (paymentUrl.isNotEmpty()) onPaymentUrlReady(paymentUrl)
-                    else _uiState.value = _uiState.value.copy(isProcessingPayment = false, error = "Crypto payment is not available")
+                    else _uiState.value = _uiState.value.copy(isProcessingPayment = false, error = localizationManager.tr("crypto_not_available"))
                 } else {
                     val errorMessage = try {
                         val errorBody = response.errorBody()?.string()
@@ -335,7 +337,7 @@ class SelectPlanViewModel @Inject constructor(
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     isProcessingPayment = false,
-                    error = e.message ?: "An error occurred during payment initiation"
+                    error = e.message ?: localizationManager.tr("payment_init_error")
                 )
             }
         }
@@ -404,26 +406,26 @@ class SelectPlanViewModel @Inject constructor(
                     if (depositId.isNullOrBlank()) {
                         _uiState.value = _uiState.value.copy(
                             pawaPayStatus = PawaPayStatus.FAILED,
-                            pawaPayMessage = "Could not start mobile money payment. Please try again."
+                            pawaPayMessage = localizationManager.tr("pawapay_start_failed")
                         )
                         return@launch
                     }
                     preferencesManager.savePaymentReference(depositId)
                     _uiState.value = _uiState.value.copy(
                         pawaPayStatus = PawaPayStatus.WAITING,
-                        pawaPayMessage = "Please check your phone and approve the payment using your mobile money PIN."
+                        pawaPayMessage = localizationManager.tr("pawapay_check_phone")
                     )
                     pollPawaPayStatus(depositId, onSuccess)
                 } else {
                     _uiState.value = _uiState.value.copy(
                         pawaPayStatus = PawaPayStatus.FAILED,
-                        pawaPayMessage = "Failed to initiate mobile money payment. Please try again."
+                        pawaPayMessage = localizationManager.tr("pawapay_init_failed")
                     )
                 }
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     pawaPayStatus = PawaPayStatus.FAILED,
-                    pawaPayMessage = e.message ?: "An error occurred. Please try again."
+                    pawaPayMessage = e.message ?: localizationManager.tr("error_try_again")
                 )
             }
         }
@@ -450,7 +452,7 @@ class SelectPlanViewModel @Inject constructor(
                 if (response.code() == 400) {
                     _uiState.value = _uiState.value.copy(
                         pawaPayStatus = PawaPayStatus.FAILED,
-                        pawaPayMessage = "Payment failed. Please try again."
+                        pawaPayMessage = localizationManager.tr("pawapay_payment_failed")
                     )
                     return
                 }
@@ -459,7 +461,7 @@ class SelectPlanViewModel @Inject constructor(
         // Timeout — subscription will activate once the provider confirms
         _uiState.value = _uiState.value.copy(
             pawaPayStatus = PawaPayStatus.TIMEOUT,
-            pawaPayMessage = "Payment is taking longer than expected. Your subscription will be activated once we receive confirmation. You can close this and check back later."
+            pawaPayMessage = localizationManager.tr("pawapay_timeout")
         )
     }
 }

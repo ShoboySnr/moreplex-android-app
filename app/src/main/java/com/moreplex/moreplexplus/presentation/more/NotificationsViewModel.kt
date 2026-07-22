@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.more
 
+import com.moreplex.moreplexplus.core.i18n.LocalizationManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moreplex.moreplexplus.domain.model.NotificationSettings
@@ -18,7 +19,8 @@ data class NotificationsUiState(
 
 @HiltViewModel
 class NotificationsViewModel @Inject constructor(
-    private val userRepository: UserRepository
+    private val userRepository: UserRepository,
+    private val localizationManager: LocalizationManager
 ) : ViewModel() {
     
     private val _uiState = MutableStateFlow(NotificationsUiState())
@@ -42,7 +44,7 @@ class NotificationsViewModel @Inject constructor(
                 onFailure = { error ->
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        error = error.message ?: "Failed to load notification settings"
+                        error = error.message ?: localizationManager.tr("failed_load_notif_settings")
                     )
                 }
             )
@@ -71,7 +73,7 @@ class NotificationsViewModel @Inject constructor(
                 onSuccess = {
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        successMessage = "Notification settings updated successfully",
+                        successMessage = localizationManager.tr("notif_settings_updated"),
                         settings = NotificationSettings(
                             emailNotifications = emailNotifications,
                             pushNotifications = pushNotifications,
@@ -84,7 +86,7 @@ class NotificationsViewModel @Inject constructor(
                 onFailure = { error ->
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        error = error.message ?: "Failed to update notification settings"
+                        error = error.message ?: localizationManager.tr("failed_update_notif_settings")
                     )
                 }
             )

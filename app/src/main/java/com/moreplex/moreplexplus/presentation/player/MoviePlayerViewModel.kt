@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.player
 
+import com.moreplex.moreplexplus.core.i18n.LocalizationManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moreplex.moreplexplus.core.util.EpisodeCache
@@ -47,7 +48,8 @@ class MoviePlayerViewModel @Inject constructor(
     private val movieRepository: MovieRepository,
     private val userRepository: UserRepository,
     private val episodeCache: EpisodeCache,
-    private val preferencesManager: com.moreplex.moreplexplus.data.local.preferences.PreferencesManager
+    private val preferencesManager: com.moreplex.moreplexplus.data.local.preferences.PreferencesManager,
+    private val localizationManager: LocalizationManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MoviePlayerUiState())
@@ -78,7 +80,7 @@ class MoviePlayerViewModel @Inject constructor(
                     if (movie.videoUrl.isNullOrBlank()) {
                         _uiState.value = _uiState.value.copy(
                             isLoading = false,
-                            error = "Video not available for this movie"
+                            error = localizationManager.tr("video_not_available_movie")
                         )
                     } else {
                         _uiState.value = _uiState.value.copy(isLoading = false, movie = movie)
@@ -89,7 +91,7 @@ class MoviePlayerViewModel @Inject constructor(
                 onFailure = { error ->
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        error = error.message ?: "Failed to load movie"
+                        error = error.message ?: localizationManager.tr("failed_load_movie")
                     )
                 }
             )
@@ -126,14 +128,14 @@ class MoviePlayerViewModel @Inject constructor(
         if (episode == null) {
             _uiState.value = _uiState.value.copy(
                 isLoading = false,
-                error = "Episode not found. Please go back and try again."
+                error = localizationManager.tr("episode_not_found")
             )
             return
         }
         if (episode.videoUrl.isNullOrBlank()) {
             _uiState.value = _uiState.value.copy(
                 isLoading = false,
-                error = "Video not available for this episode"
+                error = localizationManager.tr("video_not_available_episode")
             )
             return
         }

@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.more
 
+import com.moreplex.moreplexplus.core.i18n.LocalizationManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moreplex.moreplexplus.domain.model.Device
@@ -21,7 +22,8 @@ data class DevicesUiState(
 
 @HiltViewModel
 class DevicesViewModel @Inject constructor(
-    private val userRepository: UserRepository
+    private val userRepository: UserRepository,
+    private val localizationManager: LocalizationManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DevicesUiState())
@@ -36,7 +38,7 @@ class DevicesViewModel @Inject constructor(
             _uiState.update { it.copy(isLoading = true, error = null) }
             userRepository.getDevices().fold(
                 onSuccess = { devices -> _uiState.update { it.copy(isLoading = false, devices = devices) } },
-                onFailure = { e -> _uiState.update { it.copy(isLoading = false, error = e.message ?: "Failed to load devices") } }
+                onFailure = { e -> _uiState.update { it.copy(isLoading = false, error = e.message ?: localizationManager.tr("failed_load_devices")) } }
             )
         }
     }

@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.more
 
+import com.moreplex.moreplexplus.core.i18n.LocalizationManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moreplex.moreplexplus.domain.model.DeviceKey
@@ -18,7 +19,8 @@ data class DeviceKeysUiState(
 
 @HiltViewModel
 class DeviceKeysViewModel @Inject constructor(
-    private val userRepository: UserRepository
+    private val userRepository: UserRepository,
+    private val localizationManager: LocalizationManager
 ) : ViewModel() {
     
     private val _uiState = MutableStateFlow(DeviceKeysUiState())
@@ -42,7 +44,7 @@ class DeviceKeysViewModel @Inject constructor(
                 onFailure = { error ->
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        error = error.message ?: "Failed to load device keys"
+                        error = error.message ?: localizationManager.tr("failed_load_device_keys")
                     )
                 }
             )
@@ -57,7 +59,7 @@ class DeviceKeysViewModel @Inject constructor(
                 onSuccess = { newKey ->
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        successMessage = "Device key generated successfully: ${newKey.apiKey}"
+                        successMessage = localizationManager.tr("device_key_generated") + ": ${newKey.apiKey}"
                     )
                     // Reload device keys
                     loadDeviceKeys()
@@ -65,7 +67,7 @@ class DeviceKeysViewModel @Inject constructor(
                 onFailure = { error ->
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        error = error.message ?: "Failed to generate device key"
+                        error = error.message ?: localizationManager.tr("failed_generate_device_key")
                     )
                 }
             )
@@ -80,7 +82,7 @@ class DeviceKeysViewModel @Inject constructor(
                 onSuccess = {
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        successMessage = "Device key revoked successfully"
+                        successMessage = localizationManager.tr("device_key_revoked")
                     )
                     // Reload device keys
                     loadDeviceKeys()
@@ -88,7 +90,7 @@ class DeviceKeysViewModel @Inject constructor(
                 onFailure = { error ->
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        error = error.message ?: "Failed to revoke device key"
+                        error = error.message ?: localizationManager.tr("failed_revoke_device_key")
                     )
                 }
             )

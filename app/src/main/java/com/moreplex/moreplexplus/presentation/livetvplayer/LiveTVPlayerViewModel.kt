@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.livetvplayer
 
+import com.moreplex.moreplexplus.core.i18n.LocalizationManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moreplex.moreplexplus.data.local.preferences.PreferencesManager
@@ -25,7 +26,8 @@ data class LiveTVPlayerUiState(
 @HiltViewModel
 class LiveTVPlayerViewModel @Inject constructor(
     private val liveTVRepository: LiveTVRepository,
-    private val preferencesManager: PreferencesManager
+    private val preferencesManager: PreferencesManager,
+    private val localizationManager: LocalizationManager
 ) : ViewModel() {
     
     private val _uiState = MutableStateFlow(LiveTVPlayerUiState())
@@ -62,7 +64,7 @@ class LiveTVPlayerViewModel @Inject constructor(
                 onFailure = { error ->
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        error = error.message ?: "Failed to load channel"
+                        error = error.message ?: localizationManager.tr("failed_load_channel")
                     )
                 }
             )

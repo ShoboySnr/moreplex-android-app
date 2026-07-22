@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.notifications
 
+import com.moreplex.moreplexplus.core.i18n.LocalizationManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -27,7 +28,9 @@ data class NotificationsUiState(
 )
 
 @HiltViewModel
-class NotificationsViewModel @Inject constructor() : ViewModel() {
+class NotificationsViewModel @Inject constructor(
+    private val localizationManager: LocalizationManager
+) : ViewModel() {
     
     private val _uiState = MutableStateFlow(NotificationsUiState())
     val uiState: StateFlow<NotificationsUiState> = _uiState.asStateFlow()
@@ -53,7 +56,7 @@ class NotificationsViewModel @Inject constructor() : ViewModel() {
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
-                    error = e.message ?: "Failed to load notifications"
+                    error = e.message ?: localizationManager.tr("failed_load_notifications")
                 )
             }
         }

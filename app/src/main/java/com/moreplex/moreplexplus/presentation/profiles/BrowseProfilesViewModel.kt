@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.profiles
 
+import com.moreplex.moreplexplus.core.i18n.LocalizationManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moreplex.moreplexplus.data.local.preferences.PreferencesManager
@@ -26,7 +27,8 @@ data class BrowseProfilesState(
 class BrowseProfilesViewModel @Inject constructor(
     private val getProfilesUseCase: GetProfilesUseCase,
     private val profileRepository: ProfileRepository,
-    private val preferencesManager: PreferencesManager
+    private val preferencesManager: PreferencesManager,
+    private val localizationManager: LocalizationManager
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(BrowseProfilesState())
@@ -45,7 +47,7 @@ class BrowseProfilesViewModel @Inject constructor(
                 },
                 onFailure = { error ->
                     _state.value = BrowseProfilesState(
-                        error = error.message ?: "An unexpected error occurred"
+                        error = error.message ?: localizationManager.tr("unexpected_error")
                     )
                 }
             )
@@ -69,7 +71,7 @@ class BrowseProfilesViewModel @Inject constructor(
                         _state.update {
                             it.copy(
                                 isCheckingDevice = false,
-                                deviceLimitError = "Maximum device limit reached for your subscription. Please remove a device to continue."
+                                deviceLimitError = localizationManager.tr("device_limit_reached_full")
                             )
                         }
                     }
@@ -78,7 +80,7 @@ class BrowseProfilesViewModel @Inject constructor(
                     _state.update {
                         it.copy(
                             isCheckingDevice = false,
-                            deviceLimitError = e.message ?: "Maximum device limit reached"
+                            deviceLimitError = e.message ?: localizationManager.tr("max_device_limit")
                         )
                     }
                 }

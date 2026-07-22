@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.more
 
+import com.moreplex.moreplexplus.core.i18n.LocalizationManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moreplex.moreplexplus.data.local.preferences.PreferencesManager
@@ -19,7 +20,8 @@ data class MyListUiState(
 @HiltViewModel
 class MyListViewModel @Inject constructor(
     private val userRepository: UserRepository,
-    private val preferencesManager: PreferencesManager
+    private val preferencesManager: PreferencesManager,
+    private val localizationManager: LocalizationManager
 ) : ViewModel() {
     
     private val _uiState = MutableStateFlow(MyListUiState())
@@ -45,14 +47,14 @@ class MyListViewModel @Inject constructor(
                     onFailure = { error ->
                         _uiState.value = _uiState.value.copy(
                             isLoading = false,
-                            error = error.message ?: "Failed to load my list"
+                            error = error.message ?: localizationManager.tr("failed_load_my_list")
                         )
                     }
                 )
             } else {
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
-                    error = "No profile selected"
+                    error = localizationManager.tr("no_profile_selected")
                 )
             }
         }
@@ -69,7 +71,7 @@ class MyListViewModel @Inject constructor(
                     },
                     onFailure = { error ->
                         _uiState.value = _uiState.value.copy(
-                            error = error.message ?: "Failed to remove from list"
+                            error = error.message ?: localizationManager.tr("failed_remove_from_list")
                         )
                     }
                 )

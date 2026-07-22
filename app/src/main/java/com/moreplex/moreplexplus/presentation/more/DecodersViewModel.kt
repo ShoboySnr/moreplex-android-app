@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.more
 
+import com.moreplex.moreplexplus.core.i18n.LocalizationManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moreplex.moreplexplus.domain.model.Decoder
@@ -18,7 +19,8 @@ data class DecodersUiState(
 
 @HiltViewModel
 class DecodersViewModel @Inject constructor(
-    private val userRepository: UserRepository
+    private val userRepository: UserRepository,
+    private val localizationManager: LocalizationManager
 ) : ViewModel() {
     
     private val _uiState = MutableStateFlow(DecodersUiState())
@@ -42,7 +44,7 @@ class DecodersViewModel @Inject constructor(
                 onFailure = { error ->
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        error = error.message ?: "Failed to load decoders"
+                        error = error.message ?: localizationManager.tr("failed_load_decoders")
                     )
                 }
             )
@@ -57,7 +59,7 @@ class DecodersViewModel @Inject constructor(
                 onSuccess = { newDecoder ->
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        successMessage = "Decoder added successfully"
+                        successMessage = localizationManager.tr("decoder_added")
                     )
                     // Reload decoders
                     loadDecoders()
@@ -65,7 +67,7 @@ class DecodersViewModel @Inject constructor(
                 onFailure = { error ->
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        error = error.message ?: "Failed to add decoder"
+                        error = error.message ?: localizationManager.tr("failed_add_decoder")
                     )
                 }
             )
@@ -80,7 +82,7 @@ class DecodersViewModel @Inject constructor(
                 onSuccess = {
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        successMessage = "Decoder removed successfully"
+                        successMessage = localizationManager.tr("decoder_removed")
                     )
                     // Reload decoders
                     loadDecoders()
@@ -88,7 +90,7 @@ class DecodersViewModel @Inject constructor(
                 onFailure = { error ->
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        error = error.message ?: "Failed to remove decoder"
+                        error = error.message ?: localizationManager.tr("failed_remove_decoder")
                     )
                 }
             )
@@ -103,7 +105,7 @@ class DecodersViewModel @Inject constructor(
                 onSuccess = { updatedDecoder ->
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        successMessage = "Decoder refreshed successfully"
+                        successMessage = localizationManager.tr("decoder_refreshed")
                     )
                     // Reload decoders
                     loadDecoders()
@@ -111,7 +113,7 @@ class DecodersViewModel @Inject constructor(
                 onFailure = { error ->
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        error = error.message ?: "Failed to refresh decoder"
+                        error = error.message ?: localizationManager.tr("failed_refresh_decoder")
                     )
                 }
             )

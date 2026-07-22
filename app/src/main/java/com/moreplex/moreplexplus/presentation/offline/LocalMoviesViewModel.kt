@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.offline
 
+import com.moreplex.moreplexplus.core.i18n.LocalizationManager
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -25,7 +26,8 @@ data class LocalMoviesUiState(
 
 @HiltViewModel
 class LocalMoviesViewModel @Inject constructor(
-    private val manager: LocalMoviesManager
+    private val manager: LocalMoviesManager,
+    private val localizationManager: LocalizationManager
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(LocalMoviesUiState())
@@ -52,7 +54,7 @@ class LocalMoviesViewModel @Inject constructor(
                     }
                 },
                 onFailure = { e ->
-                    _state.update { it.copy(isLoading = false, error = e.message ?: "Failed to load folder") }
+                    _state.update { it.copy(isLoading = false, error = e.message ?: localizationManager.tr("failed_load_folder")) }
                 }
             )
         }
@@ -64,7 +66,7 @@ class LocalMoviesViewModel @Inject constructor(
             _state.update { it.copy(preparingSlug = movie.slug) }
             val files = manager.resolveHlsFiles(movie)
             if (files.isEmpty()) {
-                _state.update { it.copy(preparingSlug = null, error = "Could not open this movie's files.") }
+                _state.update { it.copy(preparingSlug = null, error = localizationManager.tr("could_not_open_movie_files")) }
                 return@launch
             }
             LocalMovieCache.selected = movie

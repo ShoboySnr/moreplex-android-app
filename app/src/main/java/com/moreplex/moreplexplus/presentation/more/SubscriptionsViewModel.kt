@@ -1,5 +1,6 @@
 package com.moreplex.moreplexplus.presentation.more
 
+import com.moreplex.moreplexplus.core.i18n.LocalizationManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moreplex.moreplexplus.core.util.Resource
@@ -22,7 +23,8 @@ data class SubscriptionsUiState(
 @HiltViewModel
 class SubscriptionsViewModel @Inject constructor(
     private val userRepository: UserRepository,
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val localizationManager: LocalizationManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SubscriptionsUiState())
@@ -50,7 +52,7 @@ class SubscriptionsViewModel @Inject constructor(
                     is Resource.Error<*> -> {
                         _uiState.value = _uiState.value.copy(
                             isLoading = false,
-                            error = result.message ?: "Failed to load subscriptions"
+                            error = result.message ?: localizationManager.tr("failed_load_subscriptions")
                         )
                     }
                 }
@@ -66,7 +68,7 @@ class SubscriptionsViewModel @Inject constructor(
                 onSuccess = {
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        successMessage = "Subscription cancelled successfully"
+                        successMessage = localizationManager.tr("subscription_cancelled")
                     )
                     // Reload subscriptions
                     loadSubscriptions()
@@ -74,7 +76,7 @@ class SubscriptionsViewModel @Inject constructor(
                 onFailure = { error ->
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        error = error.message ?: "Failed to cancel subscription"
+                        error = error.message ?: localizationManager.tr("failed_cancel_subscription")
                     )
                 }
             )
