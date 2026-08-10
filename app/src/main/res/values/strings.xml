@@ -13,6 +13,8 @@
     <string name="update_downloaded_message">Update has been downloaded. Install now?</string>
     <string name="update_install">Install</string>
 
+    <string name="purchase_unavailable_message">Subscription management isn\'t available in this app.</string>
+
     <string name="download_started">Opening download in your browser…</string>
     <string name="download_failed">Couldn\'t open this download.</string>
 </resources>

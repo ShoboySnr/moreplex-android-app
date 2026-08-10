@@ -35,7 +35,15 @@ import kotlinx.coroutines.launch
 class MainActivity : AppCompatActivity() {
 
     private companion object {
-        const val HOME_URL = "https://moreplex.com"
+        const val HOME_URL = "https://and.moreplex.com"
+        const val SITE_HOST = "and.moreplex.com"
+
+        // Purchase routes are blocked so the app can never reach a non-Play payment flow.
+        val BLOCKED_PATHS = listOf(
+            "/select-plan",
+            "/my-profile/subscriptions",
+            "/verify-payment"
+        )
     }
 
     private lateinit var appUpdateManager: AppUpdateManager
@@ -49,7 +57,6 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         
-        // Initialize the app update manager
         appUpdateManager = AppUpdateManagerFactory.create(this)
         checkForAppUpdates()
 
@@ -58,7 +65,6 @@ class MainActivity : AppCompatActivity() {
         val rootLayout = findViewById<View>(R.id.rootLayout)
         val webView = findViewById<WebView>(R.id.webView)
 
-        // Set background color to black
         webView.setBackgroundColor(android.graphics.Color.BLACK)
         swipeRefreshLayout.setBackgroundColor(android.graphics.Color.BLACK)
 
@@ -76,27 +82,20 @@ class MainActivity : AppCompatActivity() {
             WindowInsetsCompat.CONSUMED
         }
 
-        // Basic WebView setup
         webView.settings.apply {
-            // Enable JavaScript
             javaScriptEnabled = true
-            
-            // Enable DOM storage
             domStorageEnabled = true
-            
-            // Set cache mode
             cacheMode = WebSettings.LOAD_DEFAULT
-            
-            // Configure viewport
             useWideViewPort = true
             loadWithOverviewMode = true
-            
-            // Deny content access
+
+            // No local file access: the app only loads a remote HTTPS site
             allowContentAccess = false
             allowFileAccess = false
-
-            // Disallow mixed content
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+
+            // Identifies app traffic in backend/analytics logs
+            userAgentString = "$userAgentString MoreplexAndroid/${BuildConfig.VERSION_NAME}"
         }
         
         // Handle back button. Stays disabled with no page history so the system keeps
@@ -113,9 +112,29 @@ class MainActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, backCallback)
 
         webView.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(
+                view: WebView,
+                request: WebResourceRequest
+            ): Boolean {
+                if (!request.isForMainFrame) return false
+                if (!isAllowed(request.url)) {
+                    onPurchaseFlowBlocked()
+                    return true
+                }
+                return false
+            }
+
             override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
                 super.doUpdateVisitedHistory(view, url, isReload)
                 backCallback.isEnabled = view.canGoBack()
+
+                // shouldOverrideUrlLoading does not fire for the site's client-side
+                // (History API) navigations, so blocked routes are caught here too.
+                if (!isAllowed(Uri.parse(url))) {
+                    view.stopLoading()
+                    if (view.canGoBack()) view.goBack() else view.loadUrl(HOME_URL)
+                    onPurchaseFlowBlocked()
+                }
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
@@ -154,13 +173,29 @@ class MainActivity : AppCompatActivity() {
             webView.reload()
         }
 
-        // Load the website
         webView.loadUrl(HOME_URL)
 
-        // Setup pull-to-refresh
         swipeRefreshLayout.setOnRefreshListener {
             webView.reload()
         }
+    }
+
+    /**
+     * Allows navigation only within and.moreplex.com and outside the purchase routes.
+     */
+    private fun isAllowed(uri: Uri): Boolean {
+        val host = uri.host ?: return false
+        if (host != SITE_HOST && !host.endsWith(".$SITE_HOST")) return false
+        val path = uri.path.orEmpty()
+        return BLOCKED_PATHS.none { path.contains(it, ignoreCase = true) }
+    }
+
+    private fun onPurchaseFlowBlocked() {
+        if (isFinishing || isDestroyed) return
+        AlertDialog.Builder(this)
+            .setMessage(R.string.purchase_unavailable_message)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
     }
 
     private fun showError() {
