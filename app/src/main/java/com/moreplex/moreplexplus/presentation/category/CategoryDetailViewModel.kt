@@ -31,6 +31,7 @@ class CategoryDetailViewModel @Inject constructor(
     private var categoryName: String = ""
 
     fun init(slug: String, name: String) {
+        if (categorySlug == slug && _uiState.value.movies.isNotEmpty()) return
         categorySlug = slug
         categoryName = name
         loadMovies(page = 1, isInitial = true)
@@ -41,6 +42,12 @@ class CategoryDetailViewModel @Inject constructor(
         
         val nextPage = _uiState.value.currentPage + 1
         loadMovies(page = nextPage, isInitial = false)
+    }
+
+    suspend fun refresh() {
+        _uiState.update { it.copy(isLoading = true) }
+        loadMovies(page = 1, isInitial = true)
+        uiState.first { !it.isLoading }
     }
 
     private fun loadMovies(page: Int, isInitial: Boolean) {

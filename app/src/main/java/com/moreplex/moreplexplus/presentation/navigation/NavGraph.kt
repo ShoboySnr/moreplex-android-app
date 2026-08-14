@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -435,16 +437,38 @@ fun NavGraph(
             val slug = backStackEntry.arguments?.getString("slug") ?: ""
             val episodeIdStr = backStackEntry.arguments?.getString("episodeId")
             val episodeId = episodeIdStr?.toIntOrNull()
-            com.moreplex.moreplexplus.presentation.player.MoviePlayerScreen(
-                movieSlug = slug,
-                episodeId = episodeId,
-                onBackClick = { navController.popBackStack() },
-                onNavigateToMovie = { nextSlug ->
-                    navController.navigate(Screen.MoviePlayer.createRoute(nextSlug)) {
+
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val preferencesManager = remember { PreferencesManager(context) }
+            val isSubscribed by preferencesManager.userSubscribed.collectAsStateWithLifecycle(initialValue = true)
+            val gateViewModel: com.moreplex.moreplexplus.presentation.main.MainViewModel = hiltViewModel()
+            LaunchedEffect(isSubscribed) {
+                if (!isSubscribed) {
+                    navController.navigate(Screen.SelectPlan.route) {
                         popUpTo(Screen.MoviePlayer.route) { inclusive = true }
                     }
                 }
-            )
+            }
+            // Re-verify while watching so a mid-playback expiry interrupts and routes to SelectPlan.
+            LaunchedEffect(Unit) {
+                while (true) {
+                    kotlinx.coroutines.delay(25 * 60 * 1000L)
+                    gateViewModel.refreshSubscriptionSilently()
+                }
+            }
+
+            if (isSubscribed) {
+                com.moreplex.moreplexplus.presentation.player.MoviePlayerScreen(
+                    movieSlug = slug,
+                    episodeId = episodeId,
+                    onBackClick = { navController.popBackStack() },
+                    onNavigateToMovie = { nextSlug ->
+                        navController.navigate(Screen.MoviePlayer.createRoute(nextSlug)) {
+                            popUpTo(Screen.MoviePlayer.route) { inclusive = true }
+                        }
+                    }
+                )
+            }
         }
         
         // Live TV Player

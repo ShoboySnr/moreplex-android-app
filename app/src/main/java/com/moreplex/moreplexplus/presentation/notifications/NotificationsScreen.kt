@@ -58,7 +58,10 @@ fun NotificationsScreen(
         },
         containerColor = Color.Black
     ) { paddingValues ->
-        Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
+        com.moreplex.moreplexplus.presentation.components.PullToRefreshBox(
+            modifier = Modifier.fillMaxSize().padding(paddingValues),
+            onRefresh = { viewModel.refresh() }
+        ) {
             when {
                 uiState.isLoading -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -66,40 +69,39 @@ fun NotificationsScreen(
                     }
                 }
                 uiState.error != null -> {
-                    Column(
-                        modifier = Modifier.fillMaxSize().padding(16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Text(uiState.error?.let { tr(it) } ?: tr("an_error_occurred"), color = Color.White, fontSize = 14.sp)
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Button(
-                            onClick = { viewModel.loadNotifications() },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFFE50914),
-                                contentColor = Color.White
-                            )
+                    com.moreplex.moreplexplus.presentation.components.RefreshableEmptyState {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text(tr("retry"), color = Color.White)
+                            Text(uiState.error?.let { tr(it) } ?: tr("an_error_occurred"), color = Color.White, fontSize = 14.sp)
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Button(
+                                onClick = { viewModel.loadNotifications() },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFFE50914),
+                                    contentColor = Color.White
+                                )
+                            ) {
+                                Text(tr("retry"), color = Color.White)
+                            }
                         }
                     }
                 }
                 uiState.notifications.isEmpty() -> {
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Notifications,
-                            contentDescription = null,
-                            tint = Color.Gray,
-                            modifier = Modifier.size(48.dp)
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(tr("no_notifications_yet"), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(tr("notifications_empty_subtitle"), fontSize = 12.sp, color = Color.Gray)
+                    com.moreplex.moreplexplus.presentation.components.RefreshableEmptyState {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(
+                                imageVector = Icons.Default.Notifications,
+                                contentDescription = null,
+                                tint = Color.Gray,
+                                modifier = Modifier.size(48.dp)
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Text(tr("no_notifications_yet"), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(tr("notifications_empty_subtitle"), fontSize = 12.sp, color = Color.Gray)
+                        }
                     }
                 }
                 else -> {

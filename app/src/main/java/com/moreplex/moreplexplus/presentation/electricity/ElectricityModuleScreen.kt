@@ -47,12 +47,15 @@ fun ElectricityModuleScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val checkout by viewModel.checkout.collectAsStateWithLifecycle()
+    val beneficiaries by viewModel.beneficiaries.collectAsStateWithLifecycle()
 
     var selectedDiscoId by remember { mutableStateOf(0) }
     var meterNo by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     var token by remember { mutableStateOf<String?>(null) }
+    var saveBeneficiary by remember { mutableStateOf(false) }
 
     val selectedDisco = uiState.discos.firstOrNull { it.serviceId == selectedDiscoId }
 
@@ -72,15 +75,15 @@ fun ElectricityModuleScreen(
     ) { result ->
         viewModel.clearOPayLaunchParams()
         if (result.resultCode == Activity.RESULT_OK) {
-            val rid = uiState.requestId
+            val rid = checkout.requestId
             if (rid != null) {
                 viewModel.verifyAndDeliver()
             }
         }
     }
 
-    LaunchedEffect(uiState.oPayLaunchParams) {
-        val params = uiState.oPayLaunchParams ?: return@LaunchedEffect
+    LaunchedEffect(checkout.oPayLaunchParams) {
+        val params = checkout.oPayLaunchParams ?: return@LaunchedEffect
         val intent = Intent(context, OPayPaymentActivity::class.java).apply {
             putExtra(OPayPaymentActivity.EXTRA_REFERENCE,    params.reference)
             putExtra(OPayPaymentActivity.EXTRA_AMOUNT_KOBO,  params.amountKobo)
@@ -102,62 +105,62 @@ fun ElectricityModuleScreen(
         }
     }
 
-    LaunchedEffect(uiState.cryptoInvoiceUrl) {
-        val url = uiState.cryptoInvoiceUrl ?: return@LaunchedEffect
+    LaunchedEffect(checkout.cryptoInvoiceUrl) {
+        val url = checkout.cryptoInvoiceUrl ?: return@LaunchedEffect
         val intent = Intent(context, PaymentWebViewActivity::class.java).apply {
             putExtra(PaymentWebViewActivity.EXTRA_PAYMENT_URL, url)
             putExtra(PaymentWebViewActivity.EXTRA_TITLE, title)
-            putExtra(PaymentWebViewActivity.EXTRA_REQUEST_ID, uiState.requestId)
+            putExtra(PaymentWebViewActivity.EXTRA_REQUEST_ID, checkout.requestId)
             putExtra(PaymentWebViewActivity.EXTRA_VERIFY_TYPE, "bill")
         }
         cryptoLauncher.launch(intent)
     }
 
-    if (uiState.showMethodPicker) {
+    if (checkout.showMethodPicker) {
         PaymentMethodPickerSheet(
-            methods = uiState.methods,
-            price = uiState.pendingAmount,
-            country = uiState.userCountry,
+            methods = checkout.methods,
+            price = checkout.pendingAmount,
+            country = checkout.userCountry,
             onSelect = { viewModel.payWith(it) },
             onDismiss = { viewModel.dismissMethodPicker() }
         )
     }
 
-    if (uiState.showMobileMoneyModal) {
+    if (checkout.showMobileMoneyModal) {
         MobileMoneyModal(
             title = tr("electricity"),
-            subtitle = "₦${String.format("%.2f", uiState.pendingAmount)}",
-            providers = uiState.mobileMoneyProviders,
-            status = uiState.mobileMoneyStatus,
-            message = uiState.mobileMoneyMessage,
+            subtitle = "₦${String.format("%.2f", checkout.pendingAmount)}",
+            providers = checkout.mobileMoneyProviders,
+            status = checkout.mobileMoneyStatus,
+            message = checkout.mobileMoneyMessage,
             onSubmit = { phone, provider -> viewModel.submitMobileMoney(phone, provider) },
             onDismiss = { viewModel.dismissMobileMoney() }
         )
     }
 
-    val purchaseErrorMsg = uiState.purchaseError?.let { tr(it) }
+    val purchaseErrorMsg = checkout.error?.let { tr(it) }
     LaunchedEffect(purchaseErrorMsg) {
         purchaseErrorMsg?.let {
             android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show()
-            viewModel.clearPurchaseError()
+            viewModel.clearError()
         }
     }
 
     // After payment: confirm delivery (poll verify), then show the token.
-    if (uiState.isDelivering) {
+    if (checkout.isDelivering) {
         VtuProcessingOverlay(tr("completing_purchase"))
         return
     }
-    uiState.deliveryError?.let { error ->
+    checkout.deliveryError?.let { error ->
         VtuErrorOverlay(
             message = tr(error),
             onDone = { viewModel.clearDelivery(); onBackToDashboard() }
         )
         return
     }
-    LaunchedEffect(uiState.delivered) {
-        if (uiState.delivered && uiState.requestId != null) {
-            val rid = uiState.requestId
+    LaunchedEffect(checkout.delivered) {
+        if (checkout.delivered && checkout.requestId != null) {
+            val rid = checkout.requestId
             scope.launch {
                 token = rid?.let { viewModel.fetchToken(it) }
                 if (token != null) {
@@ -248,6 +251,16 @@ fun ElectricityModuleScreen(
                 Text(tr(it), fontSize = 13.sp, color = Color(0xFFDC2626), modifier = Modifier.padding(top = 6.dp))
             }
 
+            com.moreplex.moreplexplus.presentation.components.BeneficiarySelector(
+                beneficiaries = beneficiaries,
+                onOpen = { viewModel.loadBeneficiaries("electricity") },
+                onSelect = { b ->
+                    meterNo = b.identifier
+                    b.provider?.let { p -> uiState.discos.firstOrNull { it.disco == p }?.let { selectedDiscoId = it.serviceId } }
+                },
+                modifier = Modifier.align(Alignment.End)
+            )
+
             Spacer(Modifier.height(16.dp))
 
             // Amount
@@ -279,6 +292,18 @@ fun ElectricityModuleScreen(
                 shape = RoundedCornerShape(10.dp)
             )
 
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
+            ) {
+                Text("Save beneficiary", color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                Switch(
+                    checked = saveBeneficiary,
+                    onCheckedChange = { saveBeneficiary = it },
+                    colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Color(0xFFE50914))
+                )
+            }
+
             Spacer(Modifier.height(24.dp))
 
             val amt = amount.toIntOrNull() ?: 0
@@ -286,14 +311,14 @@ fun ElectricityModuleScreen(
             Button(
                 onClick = {
                     val d = selectedDisco ?: return@Button
-                    viewModel.purchase(d.serviceId, d.disco, meterNo, amt, phone)
+                    viewModel.purchase(d.serviceId, d.disco, meterNo, amt, phone, saveBeneficiary)
                 },
                 modifier = Modifier.fillMaxWidth().height(50.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE50914), disabledContainerColor = Color(0xFF333333)),
                 shape = RoundedCornerShape(10.dp),
-                enabled = !uiState.isPurchasing && ready
+                enabled = !checkout.isProcessing && ready
             ) {
-                if (uiState.isPurchasing) CircularProgressIndicator(color = Color.White, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                if (checkout.isProcessing) CircularProgressIndicator(color = Color.White, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
                 else Text(tr("pay_now"), fontSize = 15.sp, fontWeight = FontWeight.Bold)
             }
 
@@ -321,12 +346,12 @@ fun ElectricityModuleScreen(
     }
 
 
-    uiState.detailTransaction?.let { tx ->
+    checkout.detailTransaction?.let { tx ->
         com.moreplex.moreplexplus.presentation.transactions.TransactionDetailSheet(tx) {
             token = null; viewModel.clearDelivery(); onBackToDashboard()
         }
     }
-    if (token != null && uiState.detailTransaction == null) {
+    if (token != null && checkout.detailTransaction == null) {
         AlertDialog(
             onDismissRequest = { token = null },
             confirmButton = { TextButton(onClick = { token = null }) { Text(tr("done"), color = Color(0xFFE50914)) } },

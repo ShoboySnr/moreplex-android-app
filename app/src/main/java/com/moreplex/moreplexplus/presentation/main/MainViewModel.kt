@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moreplex.moreplexplus.core.util.Resource
 import com.moreplex.moreplexplus.data.local.preferences.PreferencesManager
-import com.moreplex.moreplexplus.domain.model.User
 import com.moreplex.moreplexplus.domain.repository.AuthRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -18,10 +17,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class SubscriptionCheckState(
-    val isLoading: Boolean = true,
-    val hasActiveSubscription: Boolean? = null,
-    val user: User? = null,
-    val error: String? = null
+    val isLoading: Boolean = true
 )
 
 @HiltViewModel
@@ -42,69 +38,35 @@ class MainViewModel @Inject constructor(
     
     private var periodicCheckJob: Job? = null
     
-    // Check subscription every 5 minutes to detect expiration
-    private val SUBSCRIPTION_CHECK_INTERVAL = 5 * 60 * 1000L // 5 minutes
+    // Check subscription once every 24 hours to detect expiration
+    private val SUBSCRIPTION_CHECK_INTERVAL = 24 * 60 * 60 * 1000L // 24 hours
     
+    // getCurrentUser() persists the subscription flag (userSubscribed) as a side effect; the gating
+    // reads that flag. This check only holds the splash until the first refresh completes.
     fun checkSubscriptionStatus() {
         viewModelScope.launch {
             _subscriptionCheckState.value = SubscriptionCheckState(isLoading = true)
-            
             authRepository.getCurrentUser().collect { result ->
-                when (result) {
-                    is Resource.Loading -> {
-                        _subscriptionCheckState.value = SubscriptionCheckState(isLoading = true)
-                    }
-                    is Resource.Success -> {
-                        val user = result.data
-                        val hasActiveSubscription = user?.subscription?.isActive == true
-                        _subscriptionCheckState.value = SubscriptionCheckState(
-                            isLoading = false,
-                            hasActiveSubscription = hasActiveSubscription,
-                            user = user
-                        )
-                    }
-                    is Resource.Error -> {
-                        // If error fetching user, assume no active subscription
-                        _subscriptionCheckState.value = SubscriptionCheckState(
-                            isLoading = false,
-                            hasActiveSubscription = false,
-                            error = result.message
-                        )
-                    }
+                if (result !is Resource.Loading) {
+                    _subscriptionCheckState.value = SubscriptionCheckState(isLoading = false)
                 }
             }
         }
     }
-    
+
+    // Silent refresh (foreground / periodic) — updates the persisted flag without touching the splash.
+    fun refreshSubscriptionSilently() {
+        viewModelScope.launch {
+            authRepository.getCurrentUser().collect { }
+        }
+    }
+
     fun startPeriodicSubscriptionCheck() {
-        // Cancel any existing periodic check
         periodicCheckJob?.cancel()
-        
         periodicCheckJob = viewModelScope.launch {
             while (true) {
                 delay(SUBSCRIPTION_CHECK_INTERVAL)
-                // Silent refresh - don't show loading state
-                authRepository.getCurrentUser().collect { result ->
-                    when (result) {
-                        is Resource.Success -> {
-                            val user = result.data
-                            val hasActiveSubscription = user?.subscription?.isActive == true
-                            _subscriptionCheckState.value = _subscriptionCheckState.value.copy(
-                                hasActiveSubscription = hasActiveSubscription,
-                                user = user
-                            )
-                        }
-                        is Resource.Error -> {
-                            // Silently update to no subscription on error
-                            _subscriptionCheckState.value = _subscriptionCheckState.value.copy(
-                                hasActiveSubscription = false
-                            )
-                        }
-                        is Resource.Loading -> {
-                            // Don't update loading state for periodic checks
-                        }
-                    }
-                }
+                refreshSubscriptionSilently()
             }
         }
     }

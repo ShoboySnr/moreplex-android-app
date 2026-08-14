@@ -16,6 +16,8 @@ object Constants {
     
     // Device Type
     const val DEVICE_TYPE_MOBILE = "mobile"
+
+    const val VTU_DELIVERY_FAILED_STATUS = "vtpass_failed"
     
     // Content Types
     const val CONTENT_TYPE_JSON = "application/json"

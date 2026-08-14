@@ -100,9 +100,18 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
-    fun refresh() {
-        loadContinueWatching()
-        loadComingSoon()
+    suspend fun refresh() {
+        val profileId = preferencesManager.profileId.first()
+        if (!profileId.isNullOrBlank()) {
+            _uiState.update { it.copy(isLoadingContinueWatching = true) }
+            val cw = getContinueWatchingUseCase(profileId).first { it !is Resource.Loading }
+            if (cw is Resource.Success) _uiState.update { it.copy(continueWatching = cw.data ?: emptyList()) }
+            _uiState.update { it.copy(isLoadingContinueWatching = false) }
+        }
+        _uiState.update { it.copy(isLoadingComingSoon = true) }
+        val cs = getComingSoonMoviesUseCase().first { it !is Resource.Loading }
+        if (cs is Resource.Success) _uiState.update { it.copy(comingSoon = cs.data ?: emptyList()) }
+        _uiState.update { it.copy(isLoadingComingSoon = false) }
     }
 
     fun clearError() {

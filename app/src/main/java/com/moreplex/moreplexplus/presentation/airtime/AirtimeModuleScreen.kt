@@ -107,7 +107,8 @@ fun AirtimeModuleScreen(
     viewModel: AirtimeViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val uiState by viewModel.checkout.collectAsStateWithLifecycle()
+    val beneficiaries by viewModel.beneficiaries.collectAsStateWithLifecycle()
     val networks = NETWORKS
 
     var selectedNetworkId by remember { mutableStateOf(preSelectedNetworkId ?: NETWORKS.first().id) }
@@ -115,6 +116,7 @@ fun AirtimeModuleScreen(
     var phoneNumber by remember { mutableStateOf("") }
     var selectedAmount by remember { mutableStateOf<Int?>(null) }
     var customAmount by remember { mutableStateOf("") }
+    var saveBeneficiary by remember { mutableStateOf(false) }
     var successData by remember { mutableStateOf<AirtimePaid?>(null) }
 
     // tr() is @Composable, so resolve the strings used inside callbacks/non-composable scopes here.
@@ -241,7 +243,7 @@ fun AirtimeModuleScreen(
     fun handlePurchase() {
         val amount = selectedAmount ?: customAmount.toIntOrNull() ?: 0
         val network = selectedNetworkId.ifEmpty { return }
-        viewModel.purchase(network, phoneNumber, amount)
+        viewModel.purchase(network, phoneNumber, amount, saveBeneficiary)
     }
 
     if (uiState.isDelivering) {
@@ -379,6 +381,16 @@ fun AirtimeModuleScreen(
                 )
             }
 
+            com.moreplex.moreplexplus.presentation.components.BeneficiarySelector(
+                beneficiaries = beneficiaries,
+                onOpen = { viewModel.loadBeneficiaries("airtime") },
+                onSelect = { b ->
+                    phoneNumber = normalizeNigerianPhone(b.identifier)
+                    b.provider?.let { p -> if (NETWORKS.any { it.id == p }) selectedNetworkId = p }
+                },
+                modifier = Modifier.align(Alignment.End)
+            )
+
             Spacer(Modifier.height(16.dp))
 
             // 3. Amount — custom amount first, then smaller preset chips
@@ -432,6 +444,18 @@ fun AirtimeModuleScreen(
                 Spacer(Modifier.height(12.dp))
             }
             
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
+            ) {
+                Text("Save beneficiary", color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                Switch(
+                    checked = saveBeneficiary,
+                    onCheckedChange = { saveBeneficiary = it },
+                    colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Color(0xFFE50914))
+                )
+            }
+
             Button(
                 onClick = { handlePurchase() },
                 modifier = Modifier.fillMaxWidth().height(50.dp),
@@ -440,10 +464,10 @@ fun AirtimeModuleScreen(
                     disabledContainerColor = Color(0xFF333333)
                 ),
                 shape = RoundedCornerShape(10.dp),
-                enabled = !uiState.isLoading && selectedNetworkId.isNotEmpty() &&
+                enabled = !uiState.isProcessing && selectedNetworkId.isNotEmpty() &&
                         phoneNumber.length == 11 && (selectedAmount != null || customAmount.isNotEmpty())
             ) {
-                if (uiState.isLoading) {
+                if (uiState.isProcessing) {
                     CircularProgressIndicator(color = Color.White, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
                 } else {
                     Text(tr("buy_airtime"), fontSize = 15.sp, fontWeight = FontWeight.Bold)

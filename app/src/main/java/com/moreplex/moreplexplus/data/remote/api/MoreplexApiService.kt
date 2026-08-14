@@ -94,6 +94,17 @@ interface MoreplexApiService {
         @Body request: com.moreplex.moreplexplus.data.remote.dto.vtu.AirtimePurchaseRequest
     ): Response<com.moreplex.moreplexplus.data.remote.dto.vtu.AirtimePurchaseResponse>
 
+    @GET("beneficiaries")
+    suspend fun getBeneficiaries(
+        @Query("type") type: String,
+        @Query("profile_id") profileId: String?
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtu.BeneficiaryListResponse>
+
+    @POST("beneficiaries")
+    suspend fun saveBeneficiary(
+        @Body request: com.moreplex.moreplexplus.data.remote.dto.vtu.BeneficiarySaveRequest
+    ): Response<Unit>
+
     // Networks shown in the airtime/data screens (fetched live from VTUGate).
     @GET("vtugate/networks")
     suspend fun getNetworks(): Response<com.moreplex.moreplexplus.data.remote.dto.vtu.NetworksResponse>

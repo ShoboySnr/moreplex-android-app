@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moreplex.moreplexplus.presentation.components.ThreeDotsLoader
+import com.moreplex.moreplexplus.presentation.components.TrailerPlayerView
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.media3.common.MediaItem
@@ -176,9 +177,23 @@ private fun MovieDetailContent(
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
         ) {
-            TrailerPlayer(
+            val posterUrl = movie.featuredImagePath ?: movie.bannerFullPath
+            TrailerPlayerView(
                 trailerUrl = movie.trailerUrl,
-                posterUrl = movie.featuredImagePath ?: movie.bannerFullPath
+                modifier = Modifier.fillMaxSize(),
+                autoplayDelayMs = 1000,
+                loop = false,
+                alwaysShowMute = true,
+                poster = posterUrl?.let { url ->
+                    {
+                        AsyncImage(
+                            model = url,
+                            contentDescription = null,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    }
+                }
             )
             
             IconButton(
@@ -572,182 +587,6 @@ private fun MovieDetailContent(
             }
 
             item(key = "bottom_spacer") { Spacer(modifier = Modifier.height(100.dp)) }
-        }
-    }
-}
-
-@Composable
-private fun TrailerPlayer(
-    trailerUrl: String?,
-    posterUrl: String?,
-    modifier: Modifier = Modifier
-) {
-    val context = LocalContext.current
-    var showPoster by remember { mutableStateOf(true) }
-    var isPlaying by remember { mutableStateOf(false) }
-    var isMuted by remember { mutableStateOf(false) }
-    var showControls by remember { mutableStateOf(false) }
-    
-    // Only build a player when there's actually a trailer to play.
-    val exoPlayer = remember(trailerUrl) {
-        trailerUrl?.let { url ->
-            ExoPlayer.Builder(context).build().apply {
-                setMediaItem(MediaItem.fromUri(url))
-                prepare()
-                playWhenReady = false
-                repeatMode = Player.REPEAT_MODE_OFF
-                volume = 1f
-            }
-        }
-    }
-
-    // Auto-play after 1 second
-    LaunchedEffect(exoPlayer) {
-        if (exoPlayer != null) {
-            kotlinx.coroutines.delay(1000)
-            showPoster = false
-            exoPlayer.playWhenReady = true
-            isPlaying = true
-        }
-    }
-
-    // Auto-hide controls after 3 seconds
-    LaunchedEffect(showControls) {
-        if (showControls) {
-            kotlinx.coroutines.delay(3000)
-            showControls = false
-        }
-    }
-
-    // Pause the trailer when the app goes to the background (avoids audio playing while away).
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner, exoPlayer) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
-                exoPlayer?.pause()
-                isPlaying = false
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-
-    DisposableEffect(exoPlayer) {
-        onDispose {
-            exoPlayer?.release()
-        }
-    }
-
-    // Play the trailer twice, then stop. isPlaying mirrors the real player state, so once it
-    // finishes the center play button reappears for the user to replay.
-    var timesEnded by remember(exoPlayer) { mutableStateOf(0) }
-    DisposableEffect(exoPlayer) {
-        val player = exoPlayer ?: return@DisposableEffect onDispose { }
-        val listener = object : Player.Listener {
-            override fun onIsPlayingChanged(playing: Boolean) {
-                isPlaying = playing
-            }
-            override fun onPlaybackStateChanged(state: Int) {
-                if (state == Player.STATE_ENDED) {
-                    timesEnded++
-                    if (timesEnded < 2) {
-                        player.seekTo(0)
-                        player.play()
-                    }
-                }
-            }
-        }
-        player.addListener(listener)
-        onDispose { player.removeListener(listener) }
-    }
-
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .clickable {
-                showControls = !showControls
-            }
-    ) {
-        if (trailerUrl != null) {
-            AndroidView(
-                factory = { ctx ->
-                    PlayerView(ctx).apply {
-                        player = exoPlayer
-                        useController = false
-                        layoutParams = FrameLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.MATCH_PARENT
-                        )
-                    }
-                },
-                modifier = Modifier.fillMaxSize()
-            )
-        }
-        
-        if (showPoster && posterUrl != null) {
-            AsyncImage(
-                model = posterUrl,
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop
-            )
-        }
-        
-        // Center play/pause button: visible on tap while playing, and always shown once the
-        // trailer is paused or has finished (so the user can replay it).
-        if ((showControls || !isPlaying) && !showPoster) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.3f))
-            ) {
-                // Play/Pause Button (Center)
-                IconButton(
-                    onClick = {
-                        val player = exoPlayer ?: return@IconButton
-                        if (player.isPlaying) {
-                            player.pause()
-                        } else {
-                            if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
-                            player.play()
-                        }
-                    },
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .size(64.dp)
-                        .background(Color.White.copy(alpha = 0.9f), CircleShape)
-                ) {
-                    Icon(
-                        imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        contentDescription = if (isPlaying) "Pause" else "Play",
-                        tint = Color.Black,
-                        modifier = Modifier.size(32.dp)
-                    )
-                }
-            }
-        }
-
-        // Mute/Unmute Button — always visible while the trailer is playing so users
-        // can unmute the autoplaying (muted) trailer without having to tap first.
-        if (!showPoster) {
-            IconButton(
-                onClick = {
-                    isMuted = !isMuted
-                    exoPlayer?.volume = if (isMuted) 0f else 1f
-                },
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(12.dp)
-                    .size(40.dp)
-                    .background(Color.Black.copy(alpha = 0.6f), CircleShape)
-            ) {
-                Icon(
-                    imageVector = if (isMuted) Icons.Default.VolumeOff else Icons.Default.VolumeUp,
-                    contentDescription = if (isMuted) "Unmute" else "Mute",
-                    tint = Color.White,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
         }
     }
 }

@@ -31,6 +31,14 @@ class MyListViewModel @Inject constructor(
         loadMyList()
     }
     
+    suspend fun refresh() {
+        val profileId = preferencesManager.profileId.first() ?: return
+        userRepository.getMyList(profileId.toString()).fold(
+            onSuccess = { movies -> _uiState.value = _uiState.value.copy(isLoading = false, movies = movies, error = null) },
+            onFailure = { }
+        )
+    }
+
     fun loadMyList() {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)

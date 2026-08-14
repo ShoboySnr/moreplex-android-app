@@ -132,11 +132,14 @@ fun HomeTab(
             }
         }
 
+    com.moreplex.moreplexplus.presentation.components.PullToRefreshBox(
+        modifier = Modifier.weight(1f).fillMaxWidth(),
+        onRefresh = { viewModel.refresh() }
+    ) {
     LazyColumn(
         state = listState,
         modifier = Modifier
-            .weight(1f)
-            .fillMaxWidth()
+            .fillMaxSize()
             .background(Color.Black)
     ) {
         // Hero banner
@@ -324,6 +327,7 @@ fun HomeTab(
         item(key = "bottom_spacer") {
             Spacer(modifier = Modifier.height(100.dp))
         }
+    }
     }
     }
 

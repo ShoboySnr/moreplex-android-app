@@ -97,6 +97,12 @@ class SearchViewModel @Inject constructor(
         }
     }
 
+    suspend fun refresh() {
+        _uiState.update { it.copy(isLoadingRecommended = true) }
+        loadRecommendedMovies()
+        uiState.first { !it.isLoadingRecommended }
+    }
+
     private fun loadRecommendedMovies() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingRecommended = true) }

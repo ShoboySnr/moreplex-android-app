@@ -42,6 +42,12 @@ class GenreDetailViewModel @Inject constructor(
         loadMovies(page = _uiState.value.currentPage + 1, isInitial = false)
     }
 
+    suspend fun refresh() {
+        _uiState.update { it.copy(isLoading = true) }
+        loadMovies(page = 1, isInitial = true)
+        uiState.first { !it.isLoading }
+    }
+
     private fun loadMovies(page: Int, isInitial: Boolean) {
         viewModelScope.launch {
             if (isInitial) {

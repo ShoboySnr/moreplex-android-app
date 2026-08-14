@@ -30,11 +30,7 @@ fun MyListScreen(
     viewModel: MyListViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    
-    LaunchedEffect(Unit) {
-        viewModel.loadMyList()
-    }
-    
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -62,16 +58,15 @@ fun MyListScreen(
         },
         containerColor = Color.Black
     ) { paddingValues ->
-        Box(
+        com.moreplex.moreplexplus.presentation.components.PullToRefreshBox(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
+                .padding(paddingValues),
+            onRefresh = { viewModel.refresh() }
         ) {
             when {
                 uiState.isLoading -> {
-                    Box(
-                        modifier = Modifier.align(Alignment.Center)
-                    ) {
+                    com.moreplex.moreplexplus.presentation.components.RefreshableEmptyState {
                         ThreeDotsLoader(
                             dotSize = 12.dp,
                             dotColor = Color(0xFFE50914)
@@ -79,28 +74,27 @@ fun MyListScreen(
                     }
                 }
                 uiState.error != null -> {
-                    Column(
-                        modifier = Modifier.align(Alignment.Center),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = uiState.error ?: tr("an_error_occurred"),
-                            color = Color.White,
-                            textAlign = TextAlign.Center
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Button(
-                            onClick = { viewModel.loadMyList() },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFFE50914)
+                    com.moreplex.moreplexplus.presentation.components.RefreshableEmptyState {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = uiState.error ?: tr("an_error_occurred"),
+                                color = Color.White,
+                                textAlign = TextAlign.Center
                             )
-                        ) {
-                            Text(tr("retry"), color = androidx.compose.ui.graphics.Color.White)
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Button(
+                                onClick = { viewModel.loadMyList() },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFFE50914)
+                                )
+                            ) {
+                                Text(tr("retry"), color = androidx.compose.ui.graphics.Color.White)
+                            }
                         }
                     }
                 }
                 uiState.movies.isEmpty() -> {
-                    EmptyListState()
+                    com.moreplex.moreplexplus.presentation.components.RefreshableEmptyState { EmptyListState() }
                 }
                 else -> {
                     LazyVerticalGrid(

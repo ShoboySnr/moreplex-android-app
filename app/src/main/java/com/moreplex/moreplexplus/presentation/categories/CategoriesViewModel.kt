@@ -61,6 +61,12 @@ class CategoriesViewModel @Inject constructor(
         loadCategories()
     }
 
+    suspend fun refresh() {
+        _uiState.update { it.copy(isLoading = true) }
+        loadCategories()
+        uiState.first { !it.isLoading }
+    }
+
     private fun loadCategories() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }

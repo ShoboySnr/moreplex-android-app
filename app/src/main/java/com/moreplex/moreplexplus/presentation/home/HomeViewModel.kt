@@ -69,6 +69,7 @@ class HomeViewModel @Inject constructor(
     private val getAdBannersUseCase: GetAdBannersUseCase,
     private val userRepository: com.moreplex.moreplexplus.domain.repository.UserRepository,
     private val movieRepository: com.moreplex.moreplexplus.domain.repository.MovieRepository,
+    private val interactionStore: com.moreplex.moreplexplus.core.interaction.MovieInteractionStore,
     private val preferencesManager: PreferencesManager,
     private val localizationManager: com.moreplex.moreplexplus.core.i18n.LocalizationManager
 ) : ViewModel() {
@@ -80,7 +81,7 @@ class HomeViewModel @Inject constructor(
                 _uiState.update { it.copy(listActionMessage = localizationManager.tr("select_profile_first")) }
                 return@launch
             }
-            userRepository.addToMyList(profileId, movie.slug).fold(
+            interactionStore.addToMyList(profileId, movie.slug).fold(
                 onSuccess = { _uiState.update { it.copy(listActionMessage = localizationManager.tr("added_to_my_list")) } },
                 onFailure = { e -> _uiState.update { it.copy(listActionMessage = e.message ?: localizationManager.tr("could_not_add_to_list")) } }
             )
@@ -94,11 +95,11 @@ class HomeViewModel @Inject constructor(
             if (profileId.isNullOrBlank()) return@launch
             val featured = _uiState.value.featuredMovies.filter { it.canLike }
             if (featured.isEmpty()) return@launch
-            val likedIds = featured.mapNotNull { movie ->
-                movieRepository.getLikeStatus(profileId, movie.slug).getOrNull()
-                    ?.takeIf { it }?.let { movie.id }
+            featured.forEach { movie ->
+                val liked = movieRepository.getLikeStatus(profileId, movie.slug).getOrNull() ?: false
+                interactionStore.seedLiked(movie.slug, liked)
             }
-            _uiState.update { it.copy(likedMovies = likedIds) }
+            syncLikesFromStore()
         }
     }
 
@@ -106,11 +107,10 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             val featured = _uiState.value.featuredMovies.filter { it.canLike }
             if (featured.isEmpty()) return@launch
-            val counts = mutableMapOf<Int, Int>()
             featured.forEach { movie ->
-                counts[movie.id] = movieRepository.getLikesCount(movie.slug).getOrNull() ?: 0
+                interactionStore.seedLikeCount(movie.slug, movieRepository.getLikesCount(movie.slug).getOrNull() ?: 0)
             }
-            _uiState.update { it.copy(likeCounts = counts) }
+            syncLikesFromStore()
         }
     }
 
@@ -121,35 +121,7 @@ class HomeViewModel @Inject constructor(
                 _uiState.update { it.copy(listActionMessage = localizationManager.tr("select_profile_first")) }
                 return@launch
             }
-            // Optimistic flip so the heart + count react instantly.
-            val wasLiked = _uiState.value.likedMovies.contains(movie.id)
-            _uiState.update {
-                val counts = it.likeCounts.toMutableMap()
-                counts[movie.id] = ((counts[movie.id] ?: 0) + if (wasLiked) -1 else 1).coerceAtLeast(0)
-                it.copy(
-                    likedMovies = if (wasLiked) it.likedMovies - movie.id else it.likedMovies + movie.id,
-                    likeCounts = counts
-                )
-            }
-            movieRepository.toggleLike(profileId, movie.slug).fold(
-                onSuccess = { liked ->
-                    _uiState.update {
-                        val set = if (liked) it.likedMovies + movie.id else it.likedMovies - movie.id
-                        it.copy(likedMovies = set.distinct())
-                    }
-                },
-                onFailure = {
-                    // Revert both the heart and the count on failure
-                    _uiState.update {
-                        val counts = it.likeCounts.toMutableMap()
-                        counts[movie.id] = ((counts[movie.id] ?: 0) + if (wasLiked) 1 else -1).coerceAtLeast(0)
-                        it.copy(
-                            likedMovies = if (wasLiked) it.likedMovies + movie.id else it.likedMovies - movie.id,
-                            likeCounts = counts
-                        )
-                    }
-                }
-            )
+            interactionStore.toggleLike(profileId, movie.slug)
         }
     }
 
@@ -171,6 +143,23 @@ class HomeViewModel @Inject constructor(
 
     init {
         loadInitialData()
+        viewModelScope.launch { interactionStore.likedSlugs.collect { syncLikesFromStore() } }
+        viewModelScope.launch { interactionStore.likeCounts.collect { syncLikesFromStore() } }
+    }
+
+    private fun syncLikesFromStore() {
+        val featured = _uiState.value.featuredMovies
+        if (featured.isEmpty()) return
+        val likedSet = interactionStore.likedSlugs.value
+        val counts = interactionStore.likeCounts.value
+        _uiState.update { state ->
+            state.copy(
+                likedMovies = featured.filter { likedSet.contains(it.slug) }.map { it.id },
+                likeCounts = featured.associate { m ->
+                    m.id to (counts[m.slug] ?: state.likeCounts[m.id] ?: 0)
+                }
+            )
+        }
     }
 
     private fun loadInitialData() {
@@ -209,7 +198,25 @@ class HomeViewModel @Inject constructor(
         loadRecentSection()
         loadCategoriesSection()
     }
-    
+
+    suspend fun refresh() {
+        comingSoonCacheTime = null
+        continueWatchingCacheTime = null
+        comingSoonLoaded = false
+        mostWatchedLoaded = false
+        recentLoaded = false
+        categoriesLoaded = false
+        val profileId = preferencesManager.profileId.first() ?: ""
+        _uiState.update { it.copy(isLoadingFeatured = true) }
+        loadFeaturedMovies()
+        _uiState.update { it.copy(isLoadingFeatured = false) }
+        loadContinueWatching(profileId)
+        loadComingSoonSection()
+        loadMostWatchedSection()
+        loadRecentSection()
+        loadCategoriesSection()
+    }
+
     fun loadComingSoonSection() {
         if (!shouldReloadComingSoon()) return
         viewModelScope.launch {

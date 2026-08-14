@@ -78,6 +78,10 @@ fun DashboardScreen(
                 onTransactionHistoryClick = onTransactionHistoryClick
             )
 
+            com.moreplex.moreplexplus.presentation.components.PullToRefreshBox(
+                modifier = Modifier.fillMaxSize(),
+                onRefresh = { viewModel.refresh() }
+            ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -154,6 +158,7 @@ fun DashboardScreen(
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
+            }
             }
         }
     }
@@ -253,7 +258,7 @@ fun WalletCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp)
+                .padding(horizontal = 12.dp, vertical = 20.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),

@@ -79,11 +79,12 @@ fun GenreDetailScreen(
         },
         containerColor = Color.Black
     ) { paddingValues ->
-        Column(
+        com.moreplex.moreplexplus.presentation.components.PullToRefreshBox(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .background(Color.Black)
+                .background(Color.Black),
+            onRefresh = { viewModel.refresh() }
         ) {
             when {
                 uiState.isLoading -> {
@@ -98,21 +99,22 @@ fun GenreDetailScreen(
                     }
                 }
                 uiState.error != null && uiState.movies.isEmpty() -> {
-                    Column(
-                        modifier = Modifier.fillMaxSize().padding(16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Text(text = uiState.error ?: tr("an_error_occurred"), color = Color.Red, fontSize = 16.sp)
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Button(
-                            onClick = { viewModel.retry() },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE50914), contentColor = Color.White)
-                        ) { Text(tr("retry"), color = androidx.compose.ui.graphics.Color.White) }
+                    com.moreplex.moreplexplus.presentation.components.RefreshableEmptyState {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(text = uiState.error ?: tr("an_error_occurred"), color = Color.Red, fontSize = 16.sp)
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Button(
+                                onClick = { viewModel.retry() },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE50914), contentColor = Color.White)
+                            ) { Text(tr("retry"), color = androidx.compose.ui.graphics.Color.White) }
+                        }
                     }
                 }
                 uiState.movies.isEmpty() -> {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    com.moreplex.moreplexplus.presentation.components.RefreshableEmptyState {
                         Text(text = tr("no_movies_found_simple"), color = Color.White, fontSize = 16.sp)
                     }
                 }

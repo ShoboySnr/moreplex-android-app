@@ -32,6 +32,10 @@ fun CategoriesScreen(
     var selectedMovie by remember { mutableStateOf<Movie?>(null) }
     var showBottomSheet by remember { mutableStateOf(false) }
 
+    com.moreplex.moreplexplus.presentation.components.PullToRefreshBox(
+        modifier = Modifier.fillMaxSize(),
+        onRefresh = { viewModel.refresh() }
+    ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -115,7 +119,8 @@ fun CategoriesScreen(
             }
         }
     }
-    
+    }
+
     // Movie Detail Bottom Sheet
     if (showBottomSheet && selectedMovie != null) {
         MovieDetailBottomSheet(

@@ -53,22 +53,51 @@ class MovieDetailViewModel @Inject constructor(
     private val downloadRepository: DownloadRepository,
     private val preferencesManager: PreferencesManager,
     private val episodeCache: EpisodeCache,
+    private val interactionStore: com.moreplex.moreplexplus.core.interaction.MovieInteractionStore,
     private val localizationManager: LocalizationManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MovieDetailUiState())
     val uiState: StateFlow<MovieDetailUiState> = _uiState.asStateFlow()
 
+    private var loadedSlug: String? = null
+
+    init {
+        viewModelScope.launch {
+            interactionStore.likedSlugs.collect { liked ->
+                val slug = _uiState.value.movie?.slug ?: return@collect
+                _uiState.update { it.copy(isLiked = liked.contains(slug)) }
+            }
+        }
+        viewModelScope.launch {
+            interactionStore.likeCounts.collect { counts ->
+                val slug = _uiState.value.movie?.slug ?: return@collect
+                counts[slug]?.let { c -> _uiState.update { s -> s.copy(likesCount = c) } }
+            }
+        }
+        viewModelScope.launch {
+            interactionStore.myListSlugs.collect { list ->
+                val slug = _uiState.value.movie?.slug ?: return@collect
+                _uiState.update { it.copy(isInMyList = list.contains(slug)) }
+            }
+        }
+    }
+
     fun loadMovieDetails(slug: String) {
+        if (loadedSlug == slug && _uiState.value.movie != null) return
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
             movieRepository.getMovieBySlug(slug).fold(
                 onSuccess = { movie ->
+                    loadedSlug = slug
                     _uiState.update {
                         it.copy(
                             isLoading = false,
                             movie = movie,
-                            relatedMovies = movie.relatedMovies ?: emptyList()
+                            relatedMovies = movie.relatedMovies ?: emptyList(),
+                            isLiked = interactionStore.isLiked(movie.slug),
+                            likesCount = interactionStore.likeCount(movie.slug) ?: it.likesCount,
+                            isInMyList = interactionStore.isInList(movie.slug)
                         )
                     }
                     checkIsInMyList(movie.slug)
@@ -101,7 +130,7 @@ class MovieDetailViewModel @Inject constructor(
             val profileId = preferencesManager.profileId.first() ?: return@launch
             userRepository.getMyList(profileId).fold(
                 onSuccess = { movies ->
-                    _uiState.update { it.copy(isInMyList = movies.any { m -> m.slug == slug }) }
+                    interactionStore.seedInList(slug, movies.any { m -> m.slug == slug })
                 },
                 onFailure = { /* silently ignore — list state stays false */ }
             )
@@ -112,7 +141,7 @@ class MovieDetailViewModel @Inject constructor(
         viewModelScope.launch {
             val profileId = preferencesManager.profileId.first() ?: return@launch
             movieRepository.getLikeStatus(profileId, slug).fold(
-                onSuccess = { liked -> _uiState.update { it.copy(isLiked = liked) } },
+                onSuccess = { liked -> interactionStore.seedLiked(slug, liked) },
                 onFailure = { }
             )
         }
@@ -121,7 +150,7 @@ class MovieDetailViewModel @Inject constructor(
     private fun loadLikesCount(slug: String) {
         viewModelScope.launch {
             movieRepository.getLikesCount(slug).fold(
-                onSuccess = { count -> _uiState.update { it.copy(likesCount = count) } },
+                onSuccess = { count -> interactionStore.seedLikeCount(slug, count) },
                 onFailure = { }
             )
         }
@@ -136,19 +165,8 @@ class MovieDetailViewModel @Inject constructor(
                 _uiState.update { it.copy(isTogglingLike = false) }
                 return@launch
             }
-            val wasLiked = _uiState.value.isLiked
-            movieRepository.toggleLike(profileId, movie.slug).fold(
-                onSuccess = { liked ->
-                    _uiState.update {
-                        val delta = if (liked && !wasLiked) 1 else if (!liked && wasLiked) -1 else 0
-                        it.copy(isLiked = liked, isTogglingLike = false,
-                                likesCount = (it.likesCount + delta).coerceAtLeast(0))
-                    }
-                },
-                onFailure = {
-                    _uiState.update { it.copy(isTogglingLike = false) }
-                }
-            )
+            interactionStore.toggleLike(profileId, movie.slug)
+            _uiState.update { it.copy(isTogglingLike = false) }
         }
     }
 
@@ -161,20 +179,8 @@ class MovieDetailViewModel @Inject constructor(
                 _uiState.update { it.copy(isTogglingList = false) }
                 return@launch
             }
-            val isCurrentlyInList = _uiState.value.isInMyList
-            val result = if (isCurrentlyInList) {
-                userRepository.removeFromMyList(profileId, movie.slug)
-            } else {
-                userRepository.addToMyList(profileId, movie.slug)
-            }
-            result.fold(
-                onSuccess = {
-                    _uiState.update { it.copy(isInMyList = !isCurrentlyInList, isTogglingList = false) }
-                },
-                onFailure = {
-                    _uiState.update { it.copy(isTogglingList = false) }
-                }
-            )
+            interactionStore.toggleMyList(profileId, movie.slug)
+            _uiState.update { it.copy(isTogglingList = false) }
         }
     }
 

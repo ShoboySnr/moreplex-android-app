@@ -93,12 +93,15 @@ fun DataModuleScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val plansState by viewModel.uiState.collectAsStateWithLifecycle()
+    val checkout by viewModel.checkout.collectAsStateWithLifecycle()
 
     val networks = DATA_NETWORKS
 
+    val beneficiaries by viewModel.beneficiaries.collectAsStateWithLifecycle()
     var selectedNetworkId by remember { mutableStateOf(preSelectedNetworkId ?: DATA_NETWORKS.first().id) }
     var phoneNumber by remember { mutableStateOf("") }
     var selectedPlan by remember { mutableStateOf<DataPlan?>(null) }
+    var saveBeneficiary by remember { mutableStateOf(false) }
     // Currently-selected validity tab (e.g. "7 Days", "1 Month"). Defaults to the first group.
     var selectedValidity by remember { mutableStateOf<String?>(null) }
     var successData by remember { mutableStateOf<DataPaid?>(null) }
@@ -112,7 +115,7 @@ fun DataModuleScreen(
         when (result.resultCode) {
             Activity.RESULT_OK -> {
                 val ref = result.data?.getStringExtra(OPayPaymentActivity.EXTRA_OUT_REF)
-                    ?: plansState.requestId ?: ""
+                    ?: checkout.requestId ?: ""
                 val plan = selectedPlan
                 successData = DataPaid(
                     amount = plan?.amount ?: 0,
@@ -129,8 +132,8 @@ fun DataModuleScreen(
         }
     }
 
-    LaunchedEffect(plansState.oPayLaunchParams) {
-        val params = plansState.oPayLaunchParams ?: return@LaunchedEffect
+    LaunchedEffect(checkout.oPayLaunchParams) {
+        val params = checkout.oPayLaunchParams ?: return@LaunchedEffect
         val intent = Intent(context, OPayPaymentActivity::class.java).apply {
             putExtra(OPayPaymentActivity.EXTRA_REFERENCE,    params.reference)
             putExtra(OPayPaymentActivity.EXTRA_AMOUNT_KOBO,  params.amountKobo)
@@ -154,51 +157,51 @@ fun DataModuleScreen(
                 phone = phoneNumber,
                 network = selectedNetworkId.uppercase(),
                 plan = plan?.name ?: "",
-                reference = plansState.requestId ?: ""
+                reference = checkout.requestId ?: ""
             )
             viewModel.verifyAndDeliver()
             selectedPlan = null
         }
     }
 
-    LaunchedEffect(plansState.cryptoInvoiceUrl) {
-        val url = plansState.cryptoInvoiceUrl ?: return@LaunchedEffect
+    LaunchedEffect(checkout.cryptoInvoiceUrl) {
+        val url = checkout.cryptoInvoiceUrl ?: return@LaunchedEffect
         val intent = Intent(context, PaymentWebViewActivity::class.java).apply {
             putExtra(PaymentWebViewActivity.EXTRA_PAYMENT_URL, url)
             putExtra(PaymentWebViewActivity.EXTRA_TITLE, buyDataTitle)
-            putExtra(PaymentWebViewActivity.EXTRA_REQUEST_ID, plansState.requestId)
+            putExtra(PaymentWebViewActivity.EXTRA_REQUEST_ID, checkout.requestId)
             putExtra(PaymentWebViewActivity.EXTRA_VERIFY_TYPE, "data")
         }
         cryptoLauncher.launch(intent)
     }
 
-    if (plansState.showMethodPicker) {
+    if (checkout.showMethodPicker) {
         PaymentMethodPickerSheet(
-            methods = plansState.methods,
-            price = plansState.pendingAmount,
-            country = plansState.userCountry,
+            methods = checkout.methods,
+            price = checkout.pendingAmount,
+            country = checkout.userCountry,
             onSelect = { viewModel.payWith(it) },
             onDismiss = { viewModel.dismissMethodPicker() }
         )
     }
 
-    if (plansState.showMobileMoneyModal) {
+    if (checkout.showMobileMoneyModal) {
         MobileMoneyModal(
             title = tr("data"),
-            subtitle = "₦${String.format("%.2f", plansState.pendingAmount)}",
-            providers = plansState.mobileMoneyProviders,
-            status = plansState.mobileMoneyStatus,
-            message = plansState.mobileMoneyMessage,
+            subtitle = "₦${String.format("%.2f", checkout.pendingAmount)}",
+            providers = checkout.mobileMoneyProviders,
+            status = checkout.mobileMoneyStatus,
+            message = checkout.mobileMoneyMessage,
             onSubmit = { phone, provider -> viewModel.submitMobileMoney(phone, provider) },
             onDismiss = { viewModel.dismissMobileMoney() }
         )
     }
 
-    val purchaseErrorMsg = plansState.purchaseError?.let { tr(it) }
+    val purchaseErrorMsg = checkout.error?.let { tr(it) }
     LaunchedEffect(purchaseErrorMsg) {
         purchaseErrorMsg?.let {
             android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show()
-            viewModel.clearPurchaseResult()
+            viewModel.clearError()
         }
     }
 
@@ -240,24 +243,24 @@ fun DataModuleScreen(
     }
 
     // After payment: confirm delivery (poll verify), then show the transaction-details screen.
-    if (plansState.isDelivering) {
+    if (checkout.isDelivering) {
         VtuProcessingOverlay(tr("completing_purchase"))
         return
     }
-    plansState.purchaseError?.let { error ->
+    checkout.error?.let { error ->
         VtuErrorOverlay(
             message = tr(error),
             onDone = { viewModel.clearDelivery(); onBackToDashboard() }
         )
         return
     }
-    plansState.detailTransaction?.let { tx ->
+    checkout.detailTransaction?.let { tx ->
         com.moreplex.moreplexplus.presentation.transactions.TransactionDetailSheet(tx) {
             successData = null; viewModel.clearDelivery(); onBackToDashboard()
         }
     }
     successData?.let { paid ->
-        if (plansState.delivered && plansState.detailTransaction == null) {
+        if (checkout.delivered && checkout.detailTransaction == null) {
             VtuSuccessOverlay(
                 amount = "₦${paid.amount}",
                 details = listOf(
@@ -381,6 +384,16 @@ fun DataModuleScreen(
                 )
             }
 
+            com.moreplex.moreplexplus.presentation.components.BeneficiarySelector(
+                beneficiaries = beneficiaries,
+                onOpen = { viewModel.loadBeneficiaries("data") },
+                onSelect = { b ->
+                    phoneNumber = normalizeNigerianPhone(b.identifier)
+                    b.provider?.let { p -> if (DATA_NETWORKS.any { it.id == p }) selectedNetworkId = p }
+                },
+                modifier = Modifier.align(Alignment.End)
+            )
+
             Spacer(Modifier.height(16.dp))
 
             DataSectionLabel(tr("data_plan"))
@@ -450,10 +463,22 @@ fun DataModuleScreen(
 
             Spacer(Modifier.height(20.dp))
 
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
+            ) {
+                Text("Save beneficiary", color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                Switch(
+                    checked = saveBeneficiary,
+                    onCheckedChange = { saveBeneficiary = it },
+                    colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Color(0xFFE50914))
+                )
+            }
+
             Button(
                 onClick = {
                     val plan = selectedPlan
-                    if (selectedNetworkId.isNotEmpty() && plan != null) viewModel.purchase(selectedNetworkId, phoneNumber, plan)
+                    if (selectedNetworkId.isNotEmpty() && plan != null) viewModel.purchase(selectedNetworkId, phoneNumber, plan, saveBeneficiary)
                 },
                 modifier = Modifier.fillMaxWidth().height(50.dp),
                 colors = ButtonDefaults.buttonColors(
@@ -461,10 +486,10 @@ fun DataModuleScreen(
                     disabledContainerColor = Color(0xFF333333)
                 ),
                 shape = RoundedCornerShape(10.dp),
-                enabled = !plansState.isPurchasing && selectedNetworkId.isNotEmpty() &&
+                enabled = !checkout.isProcessing && selectedNetworkId.isNotEmpty() &&
                         phoneNumber.length == 11 && selectedPlan != null
             ) {
-                if (plansState.isPurchasing) {
+                if (checkout.isProcessing) {
                     CircularProgressIndicator(color = Color.White, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
                 } else {
                     Text(tr("buy_data"), fontSize = 15.sp, fontWeight = FontWeight.Bold)

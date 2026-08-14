@@ -158,6 +158,10 @@ fun SearchScreen(
         )
 
         // Scrollable content with both search results and recommended
+        com.moreplex.moreplexplus.presentation.components.PullToRefreshBox(
+            modifier = Modifier.fillMaxSize(),
+            onRefresh = { viewModel.refresh() }
+        ) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -297,6 +301,7 @@ fun SearchScreen(
                     }
                 }
             }
+        }
         }
     }
 

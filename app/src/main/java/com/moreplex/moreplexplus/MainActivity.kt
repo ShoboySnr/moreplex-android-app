@@ -10,12 +10,16 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.core.view.WindowCompat
@@ -91,6 +95,21 @@ class MainActivity : ComponentActivity() {
                     } else {
                         mainViewModel.stopPeriodicSubscriptionCheck()
                     }
+                }
+
+                // Re-check subscription each time the app returns to the foreground (skipping the
+                // first resume, already covered above) so expiration is caught promptly.
+                val lifecycleOwner = LocalLifecycleOwner.current
+                var firstResume by remember { mutableStateOf(true) }
+                DisposableEffect(lifecycleOwner) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_RESUME) {
+                            if (firstResume) firstResume = false
+                            else if (isLoggedIn == true) mainViewModel.refreshSubscriptionSilently()
+                        }
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
                 }
                 
                 androidx.compose.runtime.CompositionLocalProvider(

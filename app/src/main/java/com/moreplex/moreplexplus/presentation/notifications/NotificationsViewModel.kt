@@ -7,6 +7,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -39,6 +40,12 @@ class NotificationsViewModel @Inject constructor(
         loadNotifications()
     }
     
+    suspend fun refresh() {
+        _uiState.value = _uiState.value.copy(isLoading = true)
+        loadNotifications()
+        uiState.first { !it.isLoading }
+    }
+
     fun loadNotifications() {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)

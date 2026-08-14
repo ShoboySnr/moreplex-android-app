@@ -130,7 +130,7 @@ fun TransactionHistoryScreen(
                     }
                 }
                 state.transactions.isEmpty() -> {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    com.moreplex.moreplexplus.presentation.components.RefreshableEmptyState {
                         Text(tr("no_transactions"), color = Color.Gray, fontSize = 14.sp)
                     }
                 }
