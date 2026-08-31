@@ -60,7 +60,7 @@ fun DownloadsScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = tr("downloads"),
+                text = tr("my_downloads"),
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color.White
@@ -92,14 +92,16 @@ fun DownloadsScreen(
             }
         }
 
-        // Downloads list
+        val localMovieIds = uiState.downloads.map { it.movieId }.toSet()
+        val cloudOnly = uiState.serverDownloads.filter { it.isReady && it.movieId !in localMovieIds }
+
         when {
-            uiState.isLoading && uiState.downloads.isEmpty() -> {
+            uiState.isLoading && uiState.downloads.isEmpty() && cloudOnly.isEmpty() -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     ThreeDotsLoader(dotSize = 12.dp, dotColor = Color(0xFFE50914))
                 }
             }
-            uiState.downloads.isEmpty() -> {
+            uiState.downloads.isEmpty() && cloudOnly.isEmpty() -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(
@@ -138,8 +140,47 @@ fun DownloadsScreen(
                             onDelete = { viewModel.deleteDownload(download.downloadId) }
                         )
                     }
+
+                    if (cloudOnly.isNotEmpty()) {
+                        item {
+                            Text(
+                                text = tr("download_to_this_device"),
+                                color = Color.White,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
+                            )
+                        }
+                        items(cloudOnly, key = { "cloud_" + it.id }) { d ->
+                            CloudDownloadItem(download = d, onDownload = { viewModel.redownload(d) })
+                        }
+                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CloudDownloadItem(
+    download: com.moreplex.moreplexplus.domain.model.MovieDownload,
+    onDownload: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(0xFF1A1A1A), RoundedCornerShape(12.dp))
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(download.movieTitle, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            download.quality?.let {
+                Text(it, color = Color.Gray, fontSize = 12.sp)
+            }
+        }
+        IconButton(onClick = onDownload) {
+            Icon(Icons.Default.Download, contentDescription = tr("download_to_this_device"), tint = Color(0xFFE50914))
         }
     }
 }

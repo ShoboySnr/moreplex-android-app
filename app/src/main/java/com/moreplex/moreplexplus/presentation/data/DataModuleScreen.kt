@@ -180,6 +180,7 @@ fun DataModuleScreen(
             methods = checkout.methods,
             price = checkout.pendingAmount,
             country = checkout.userCountry,
+            walletEnabled = true,
             onSelect = { viewModel.payWith(it) },
             onDismiss = { viewModel.dismissMethodPicker() }
         )

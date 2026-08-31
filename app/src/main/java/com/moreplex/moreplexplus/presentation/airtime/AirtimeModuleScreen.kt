@@ -222,6 +222,7 @@ fun AirtimeModuleScreen(
             methods = uiState.methods,
             price = uiState.pendingAmount,
             country = uiState.userCountry,
+            walletEnabled = true,
             onSelect = { viewModel.payWith(it) },
             onDismiss = { viewModel.dismissMethodPicker() }
         )

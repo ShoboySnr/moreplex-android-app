@@ -67,29 +67,29 @@ interface MoreplexApiService {
         @Query("locale") locale: String
     ): Response<com.moreplex.moreplexplus.data.remote.dto.auth.UserResponse>
 
-    // ==================== Airtime & Data (VTUGate) ====================
+    // ==================== Airtime & Data (Transaction API) ====================
 
-    @GET("vtugate/data/categories/{network}")
+    @GET("transaction/data/categories/{network}")
     suspend fun getDataCategories(
         @Path("network") network: String
     ): Response<com.moreplex.moreplexplus.data.remote.dto.vtu.DataCategoriesResponse>
 
-    @GET("vtugate/data/plans-by-service/{serviceId}")
+    @GET("transaction/data/plans-by-service/{serviceId}")
     suspend fun getDataPlansByService(
         @Path("serviceId") serviceId: String
     ): Response<com.moreplex.moreplexplus.data.remote.dto.vtu.DataPlansResponse>
 
-    @GET("vtugate/data/plans/{network}")
+    @GET("transaction/data/plans/{network}")
     suspend fun getDataPlans(
         @Path("network") network: String
     ): Response<com.moreplex.moreplexplus.data.remote.dto.vtu.DataPlansResponse>
 
-    @POST("vtugate/data/purchase")
+    @POST("transaction/data/purchase")
     suspend fun purchaseData(
         @Body request: com.moreplex.moreplexplus.data.remote.dto.vtu.DataPurchaseRequest
     ): Response<com.moreplex.moreplexplus.data.remote.dto.vtu.DataPurchaseResponse>
 
-    @POST("vtugate/airtime/purchase")
+    @POST("transaction/airtime/purchase")
     suspend fun purchaseAirtime(
         @Body request: com.moreplex.moreplexplus.data.remote.dto.vtu.AirtimePurchaseRequest
     ): Response<com.moreplex.moreplexplus.data.remote.dto.vtu.AirtimePurchaseResponse>
@@ -106,29 +106,39 @@ interface MoreplexApiService {
     ): Response<Unit>
 
     // Networks shown in the airtime/data screens (fetched live from VTUGate).
-    @GET("vtugate/networks")
+    @GET("transaction/networks")
     suspend fun getNetworks(): Response<com.moreplex.moreplexplus.data.remote.dto.vtu.NetworksResponse>
 
     // Poll targets for the airtime/data payment (no dependency on the browser redirect).
-    @GET("vtugate/airtime/verify/{requestId}")
+    @GET("transaction/airtime/verify/{requestId}")
     suspend fun verifyAirtime(
         @Path("requestId") requestId: String
     ): Response<com.moreplex.moreplexplus.data.remote.dto.vtu.VtuVerifyResponse>
 
-    @GET("vtugate/data/verify/{requestId}")
+    @GET("transaction/data/verify/{requestId}")
     suspend fun verifyData(
         @Path("requestId") requestId: String
     ): Response<com.moreplex.moreplexplus.data.remote.dto.vtu.VtuVerifyResponse>
 
-    @POST("vtugate/wallet/fund")
+    @POST("transaction/wallet/fund")
     suspend fun fundWallet(
         @Body request: com.moreplex.moreplexplus.data.remote.dto.vtu.WalletFundRequest
     ): Response<com.moreplex.moreplexplus.data.remote.dto.vtu.WalletFundResponse>
 
-    @GET("vtugate/wallet/verify/{requestId}")
+    @GET("transaction/wallet/verify/{requestId}")
     suspend fun verifyWalletFunding(
         @Path("requestId") requestId: String
     ): Response<com.moreplex.moreplexplus.data.remote.dto.vtu.VtuVerifyResponse>
+
+    @POST("transaction/wallet/pay")
+    suspend fun payWithWallet(
+        @Body request: com.moreplex.moreplexplus.data.remote.dto.vtu.WalletPayRequest
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtu.WalletPayResponse>
+
+    @GET("transaction/wallet/balance")
+    suspend fun getWalletBalance(
+        @Query("profile_id") profileId: String? = null
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.vtu.WalletBalanceResponse>
 
     @POST("vtu/create-paypal-payment")
     suspend fun createPayPalVtuPayment(
@@ -141,21 +151,21 @@ interface MoreplexApiService {
     ): Response<com.moreplex.moreplexplus.data.remote.dto.payment.PaymentResponse>
 
     // ==================== Electricity ====================
-    @GET("vtugate/electricity/discos")
+    @GET("transaction/electricity/discos")
     suspend fun getElectricityDiscos(): Response<com.moreplex.moreplexplus.data.remote.dto.vtu.DiscosResponse>
 
-    @POST("vtugate/electricity/verify")
+    @POST("transaction/electricity/verify")
     suspend fun verifyElectricity(
         @Body request: com.moreplex.moreplexplus.data.remote.dto.vtu.ElectricityVerifyRequest
     ): Response<com.moreplex.moreplexplus.data.remote.dto.vtu.ElectricityVerifyResponse>
 
-    @POST("vtugate/electricity/purchase")
+    @POST("transaction/electricity/purchase")
     suspend fun purchaseElectricity(
         @Body request: com.moreplex.moreplexplus.data.remote.dto.vtu.ElectricityPurchaseRequest
     ): Response<com.moreplex.moreplexplus.data.remote.dto.vtu.BillPurchaseResponse>
 
     // Poll target for bills (electricity).
-    @GET("vtugate/bill/verify/{requestId}")
+    @GET("transaction/bill/verify/{requestId}")
     suspend fun verifyBill(
         @Path("requestId") requestId: String
     ): Response<com.moreplex.moreplexplus.data.remote.dto.vtu.BillVerifyResponse>
@@ -350,7 +360,41 @@ interface MoreplexApiService {
     suspend fun getPackages(
         @Query("locale") locale: String
     ): Response<com.moreplex.moreplexplus.data.remote.dto.payment.PackagesResponse>
-    
+
+    // ==================== Fiber ====================
+
+    @GET("fiber/packages")
+    suspend fun getFiberPackages(
+        @Query("locale") locale: String
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.fiber.FiberPackagesResponse>
+
+    @GET("fiber/status")
+    suspend fun getFiberStatus(): Response<com.moreplex.moreplexplus.data.remote.dto.fiber.FiberStatusResponse>
+
+    @POST("fiber/subscribe")
+    suspend fun subscribeFiber(
+        @Body request: com.moreplex.moreplexplus.data.remote.dto.fiber.FiberSubscribeRequest
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.fiber.FiberSubscribeResponse>
+
+    @POST("fiber/invoices/{id}/pay")
+    suspend fun payFiberInvoice(
+        @Path("id") id: Int,
+        @Body request: com.moreplex.moreplexplus.data.remote.dto.fiber.FiberPayRequest
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.fiber.FiberPayResponse>
+
+    @GET("fiber/verify-payment/{reference}")
+    suspend fun verifyFiberPayment(
+        @Path("reference") reference: String
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.fiber.FiberVerifyResponse>
+
+    @POST("fiber/renew")
+    suspend fun renewFiber(): Response<com.moreplex.moreplexplus.data.remote.dto.fiber.FiberInvoiceResponse>
+
+    @POST("fiber/upgrade")
+    suspend fun upgradeFiber(
+        @Body request: com.moreplex.moreplexplus.data.remote.dto.fiber.FiberUpgradeRequest
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.fiber.FiberInvoiceResponse>
+
     // ==================== Payment ====================
     
     @POST("create-payment")
@@ -516,6 +560,19 @@ interface MoreplexApiService {
         @Query("locale") locale: String
     ): Response<com.moreplex.moreplexplus.data.remote.dto.download.DownloadStatusResponse>
 
+    @POST("downloads/{downloadId}/status")
+    suspend fun updateDownloadStatus(
+        @Path("downloadId") downloadId: String,
+        @Query("locale") locale: String,
+        @Body request: Map<String, Any>
+    ): Response<okhttp3.ResponseBody>
+
+    @GET("downloads/{downloadId}/manifest")
+    suspend fun getDownloadManifest(
+        @Path("downloadId") downloadId: String,
+        @Query("locale") locale: String
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.download.DownloadManifestResponse>
+
     @DELETE("downloads/{downloadId}")
     suspend fun deleteDownload(
         @Path("downloadId") downloadId: String,
@@ -634,7 +691,7 @@ interface MoreplexApiService {
 
     // ==================== Transaction History ====================
 
-    @GET("vtugate/transactions")
+    @GET("transaction/history")
     suspend fun getTransactions(
         @Query("type") type: String? = null,
         @Query("month") month: Int? = null,
@@ -644,7 +701,7 @@ interface MoreplexApiService {
         @Query("per_page") perPage: Int = 20
     ): Response<com.moreplex.moreplexplus.data.remote.dto.transaction.TransactionListResponse>
 
-    @GET("vtugate/transactions/{id}")
+    @GET("transaction/history/{id}")
     suspend fun getTransaction(
         @Path("id") id: String
     ): Response<com.moreplex.moreplexplus.data.remote.dto.transaction.TransactionDetailResponse>

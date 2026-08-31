@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 
-enum class ModuleType { MOVIES, OFFLINE_MOVIES, LIVE_TV, LEARN, FUND_WALLET, AIRTIME, DATA, ELECTRICITY }
+enum class ModuleType { MOVIES, OFFLINE_MOVIES, LIVE_TV, FIBER, LEARN, FUND_WALLET, AIRTIME, DATA, ELECTRICITY }
 
 data class ServiceModule(
     val id: String,
@@ -57,6 +57,7 @@ fun DashboardScreen(
             add(ServiceModule("movies", "movies", icon = Icons.Default.Movie, moduleType = ModuleType.MOVIES))
             add(ServiceModule("offline_movies", "offline_movies", icon = Icons.Default.FolderOpen, moduleType = ModuleType.OFFLINE_MOVIES))
             add(ServiceModule("live_tv", "live_tv", icon = Icons.Default.LiveTv, moduleType = ModuleType.LIVE_TV))
+            add(ServiceModule("fiber", "fiber", icon = Icons.Default.Wifi, moduleType = ModuleType.FIBER))
             add(ServiceModule("learn", "learn", iconDrawable = R.drawable.icon_learn, moduleType = ModuleType.LEARN))
             add(ServiceModule("fund_wallet", "fund_wallet", icon = Icons.Default.AccountBalanceWallet, moduleType = ModuleType.FUND_WALLET))
             if (state.isNigeria) {
@@ -87,16 +88,6 @@ fun DashboardScreen(
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
             ) {
-                Spacer(modifier = Modifier.height(8.dp))
-
-                WalletCard(
-                    balance = 15000.00,
-                    currency = "₦",
-                    onTransactionHistoryClick = onTransactionHistoryClick,
-                    onFundWalletClick = onFundWalletClick,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
-
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Card(
@@ -239,109 +230,3 @@ fun ServiceModuleCard(
         )
     }
 }
-
-@Composable
-fun WalletCard(
-    balance: Double,
-    currency: String,
-    onTransactionHistoryClick: () -> Unit,
-    onFundWalletClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    var isBalanceVisible by remember { mutableStateOf(true) }
-    
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFE50914))
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 20.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
-            ) {
-                Column {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = tr("available_balance"),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Color.White
-                        )
-                        
-                        IconButton(
-                            onClick = { isBalanceVisible = !isBalanceVisible },
-                            modifier = Modifier.size(20.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (isBalanceVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                contentDescription = if (isBalanceVisible) "Hide balance" else "Show balance",
-                                tint = Color.White,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
-                    
-                    Spacer(modifier = Modifier.height(6.dp))
-                    
-                    Text(
-                        text = if (isBalanceVisible) "$currency${String.format(java.util.Locale.US, "%,.2f", balance)}" else "••••••",
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                }
-                
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.clickable(onClick = onTransactionHistoryClick),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Text(
-                            text = tr("transaction_history"),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Color.White
-                        )
-                        Icon(
-                            imageVector = Icons.Default.ArrowForward,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(12.dp)
-                        )
-                    }
-                    
-                    Button(
-                        onClick = onFundWalletClick,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color.White.copy(alpha = 0.2f)
-                        ),
-                        shape = RoundedCornerShape(6.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                        modifier = Modifier.height(28.dp)
-                    ) {
-                        Text(
-                            text = tr("add_money"),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Color.White
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-

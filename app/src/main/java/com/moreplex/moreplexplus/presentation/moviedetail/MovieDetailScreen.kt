@@ -243,7 +243,14 @@ private fun MovieDetailContent(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
                     )
-                    
+
+                    com.moreplex.moreplexplus.presentation.downloads.SaveMovieButton(
+                        movieId = movie.id,
+                        slug = movie.slug,
+                        title = movie.title,
+                        poster = movie.featuredImagePath ?: movie.bannerFullPath
+                    )
+
                     if (movie.canLike) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconButton(

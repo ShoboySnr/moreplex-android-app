@@ -2,6 +2,7 @@ package com.moreplex.moreplexplus.core.offline
 
 import android.util.Base64
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.security.MessageDigest
 import javax.crypto.Cipher
 import javax.crypto.spec.IvParameterSpec
@@ -47,6 +48,47 @@ object LocalMovieCrypto {
             iv = evolveIv(iv, chunkNumber)
         }
         return out.toByteArray()
+    }
+
+    /** Stream-decrypt an encrypted download file to [output] without loading it fully into memory. */
+    fun decryptFile(input: File, output: File, keyBase64: String) {
+        val keyBytes = Base64.decode(keyBase64.trim(), Base64.DEFAULT)
+        val keySpec = SecretKeySpec(keyBytes, "AES")
+
+        input.inputStream().buffered().use { ins ->
+            output.outputStream().buffered().use { outs ->
+                val iv0 = ByteArray(16)
+                var got = 0
+                while (got < 16) {
+                    val r = ins.read(iv0, got, 16 - got)
+                    if (r < 0) break
+                    got += r
+                }
+                require(got == 16) { "Encrypted file too short (missing IV)" }
+
+                var iv = iv0
+                var chunkNumber = 0
+                val buf = ByteArray(ENCRYPTED_CHUNK_SIZE)
+
+                while (true) {
+                    var filled = 0
+                    while (filled < buf.size) {
+                        val r = ins.read(buf, filled, buf.size - filled)
+                        if (r < 0) break
+                        filled += r
+                    }
+                    if (filled == 0) break
+
+                    val cipher = Cipher.getInstance("AES/CBC/PKCS5Padding")
+                    cipher.init(Cipher.DECRYPT_MODE, keySpec, IvParameterSpec(iv))
+                    outs.write(cipher.doFinal(buf, 0, filled))
+
+                    chunkNumber++
+                    iv = evolveIv(iv, chunkNumber)
+                    if (filled < buf.size) break
+                }
+            }
+        }
     }
 
     /** iv = sha256(ivBytes + asciiBytes(String(chunkNumber)))[:16] */

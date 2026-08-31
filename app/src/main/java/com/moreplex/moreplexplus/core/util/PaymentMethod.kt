@@ -22,8 +22,11 @@ object PaymentMethods {
     @Deprecated("Use forVtu(country) instead", ReplaceWith("forVtu(country)"))
     val vtu = listOf(PaymentMethod.CARD, PaymentMethod.WALLET)
 
-    fun getDisabledState(method: PaymentMethod, price: Double, country: String): Pair<Boolean, String?> {
-        if (method == PaymentMethod.WALLET || method == PaymentMethod.VOUCHER) {
+    fun getDisabledState(method: PaymentMethod, price: Double, country: String, walletEnabled: Boolean = false): Pair<Boolean, String?> {
+        if (method == PaymentMethod.WALLET) {
+            return if (walletEnabled) Pair(false, null) else Pair(true, "coming_soon")
+        }
+        if (method == PaymentMethod.VOUCHER) {
             return Pair(true, "coming_soon")
         }
         if (method == PaymentMethod.CRYPTO && price < CRYPTO_MINIMUM_USD) {

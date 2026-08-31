@@ -235,12 +235,26 @@ private fun DetailRow(label: String, value: String, compact: Boolean = false) {
     }
 }
 
-// Show "₦12,000" style amounts; leave already-formatted strings untouched.
 private fun formatAmount(amount: String): String {
-    val n = amount.toDoubleOrNull() ?: return amount
-    return "₦%,.2f".format(n)
+    val n = amount.toDoubleOrNull()
+    return if (n != null && n > 0) {
+        "₦%,.2f".format(n)
+    } else {
+        amount.ifBlank { "₦0.00" }
+    }
 }
 
-// Trim ISO timestamps ("2026-06-09T12:00:00Z") down to the date portion.
-private fun formatDate(raw: String): String =
-    raw.substringBefore("T").substringBefore(" ").ifBlank { raw }
+private fun formatDate(raw: String): String {
+    return try {
+        val inputFormat = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
+        val date = inputFormat.parse(raw)
+        if (date != null) {
+            val outputFormat = java.text.SimpleDateFormat("MMM dd, yyyy", java.util.Locale.getDefault())
+            outputFormat.format(date)
+        } else {
+            raw.substringBefore("T").substringBefore(" ").ifBlank { raw }
+        }
+    } catch (e: Exception) {
+        raw.substringBefore("T").substringBefore(" ").ifBlank { raw }
+    }
+}

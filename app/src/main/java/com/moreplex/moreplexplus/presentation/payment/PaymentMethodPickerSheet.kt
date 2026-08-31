@@ -41,6 +41,7 @@ fun PaymentMethodPickerSheet(
     methods: List<PaymentMethod>,
     price: Double = 0.0,
     country: String = "",
+    walletEnabled: Boolean = false,
     onSelect: (PaymentMethod) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -61,6 +62,7 @@ fun PaymentMethodPickerSheet(
                     method = method,
                     price = price,
                     country = country,
+                    walletEnabled = walletEnabled,
                     onClick = { onSelect(method) }
                 )
             }
@@ -73,6 +75,7 @@ private fun PaymentMethodRow(
     method: PaymentMethod,
     price: Double,
     country: String,
+    walletEnabled: Boolean = false,
     onClick: () -> Unit
 ) {
     val (icon: ImageVector, titleKey, subtitleKey) = when (method) {
@@ -83,7 +86,7 @@ private fun PaymentMethodRow(
         PaymentMethod.VOUCHER -> Triple(Icons.Filled.ConfirmationNumber, "pay_with_voucher", "voucher_payment_subtitle")
     }
 
-    val (isDisabled, noticeKey) = com.moreplex.moreplexplus.core.util.PaymentMethods.getDisabledState(method, price, country)
+    val (isDisabled, noticeKey) = com.moreplex.moreplexplus.core.util.PaymentMethods.getDisabledState(method, price, country, walletEnabled)
 
     Surface(
         color = Color(0xFF1A1A1A),

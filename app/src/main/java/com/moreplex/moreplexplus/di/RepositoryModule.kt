@@ -74,10 +74,11 @@ object RepositoryModule {
     @Provides
     @Singleton
     fun provideDownloadRepository(
+        @dagger.hilt.android.qualifiers.ApplicationContext context: android.content.Context,
         api: MoreplexApiService,
         downloadDao: DownloadDao,
         preferencesManager: PreferencesManager
     ): DownloadRepository {
-        return DownloadRepositoryImpl(api, downloadDao, preferencesManager)
+        return DownloadRepositoryImpl(context, api, downloadDao, preferencesManager)
     }
 }

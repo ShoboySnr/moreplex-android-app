@@ -74,6 +74,7 @@ fun MainScreen(
 
     val navBackStackEntry by mainNavController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
+    var previousTab by remember { mutableStateOf(MainNavItem.Home.route) }
     
     // Only show header and bottom nav on main tab screens
     val isMainTabScreen = currentRoute in listOf(
@@ -89,7 +90,14 @@ fun MainScreen(
             if (isMainTabScreen) {
                 AppHeader(
                     showProfile = true,
-                    onProfileClick = { onNavigateToMenuItem("account_settings") },
+                    onProfileClick = {
+                        if (currentRoute == MainNavItem.MyProfile.route) {
+                            mainNavController.navigate(previousTab) { launchSingleTop = true }
+                        } else {
+                            previousTab = currentRoute ?: MainNavItem.Home.route
+                            mainNavController.navigate(MainNavItem.MyProfile.route) { launchSingleTop = true }
+                        }
+                    },
                     onNotificationClick = onNavigateToNotifications,
                     onLogoClick = {
                         mainNavController.navigate(MainNavItem.Home.route) {
@@ -236,6 +244,7 @@ fun MainNavHost(
                         ModuleType.MOVIES -> navController.navigate("ott_home")
                         ModuleType.OFFLINE_MOVIES -> onNavigateToMenuItem("offline_movies")
                         ModuleType.LIVE_TV -> navController.navigate("live_tv")
+                        ModuleType.FIBER -> navController.navigate("fiber")
                         ModuleType.LEARN -> navController.navigate("learn")
                         ModuleType.FUND_WALLET -> navController.navigate("fund_wallet")
                         ModuleType.AIRTIME -> navController.navigate("airtime_module/none")
@@ -317,7 +326,7 @@ fun MainNavHost(
             )
         }
 
-        // Live TV Module - accessed from Dashboard
+        // Live TV Module
         composable("live_tv") {
             LiveTVTab(
                 onChannelClick = { channel -> onNavigateToLiveTVPlayer(channel.slug) },
@@ -330,7 +339,18 @@ fun MainNavHost(
             )
         }
 
-        // Learn Module - accessed from Dashboard
+        composable("fiber") {
+            com.moreplex.moreplexplus.presentation.fiber.FiberScreen(
+                onBack = {
+                    navController.navigate(MainNavItem.Home.route) {
+                        popUpTo(MainNavItem.Home.route) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        // Learn Module
         composable("learn") {
             LearnScreen(
                 onBack = {
@@ -364,6 +384,14 @@ fun MainNavHost(
                     }
                 },
                 onViewHistory = { navController.navigate("transaction_history?type=wallet") }
+            )
+        }
+
+        composable(route = "wallet") {
+            com.moreplex.moreplexplus.presentation.wallet.WalletScreen(
+                onBackClick = { navController.popBackStack() },
+                onFundWallet = { navController.navigate("fund_wallet") },
+                onTransactionHistory = { navController.navigate("transaction_history?type=wallet") }
             )
         }
 
@@ -415,8 +443,11 @@ fun MainNavHost(
         composable(MainNavItem.MyProfile.route) {
             MyProfileScreen(
                 onNavigateToMenuItem = { route ->
-                    if (route == "switch_profile") onNavigateToBrowseProfiles()
-                    else onNavigateToMenuItem(route)   // real, registered routes
+                    when (route) {
+                        "switch_profile" -> onNavigateToBrowseProfiles()
+                        "wallet" -> navController.navigate("wallet")   // hosted in this inner graph
+                        else -> onNavigateToMenuItem(route)   // real, registered routes
+                    }
                 },
                 onLogout = onLogout
             )

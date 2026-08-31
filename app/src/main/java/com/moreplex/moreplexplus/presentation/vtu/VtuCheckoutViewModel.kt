@@ -12,6 +12,7 @@ import com.moreplex.moreplexplus.data.remote.api.MoreplexApiService
 import com.moreplex.moreplexplus.data.remote.dto.payment.CryptoInvoiceRequest
 import com.moreplex.moreplexplus.data.remote.dto.vtu.VtuPawaPayRequest
 import com.moreplex.moreplexplus.data.remote.dto.vtu.VtuPayPalRequest
+import com.moreplex.moreplexplus.data.remote.dto.vtu.WalletPayRequest
 import com.moreplex.moreplexplus.presentation.payment.MobileMoneyStatus
 import com.moreplex.moreplexplus.presentation.selectplan.OPayLaunchParams
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -137,9 +138,33 @@ abstract class VtuCheckoutViewModel(
         when (method) {
             PaymentMethod.CRYPTO -> payCrypto()
             PaymentMethod.MOBILE_MONEY -> openMobileMoney()
+            PaymentMethod.WALLET -> payWithWallet()
             else -> {
                 val isNigeria = checkoutState.userCountry.trim().lowercase() in listOf("nigeria", "ng")
                 if (isNigeria) payWithOPay() else payWithPayPal()
+            }
+        }
+    }
+
+    private fun payWithWallet() {
+        val rid = checkoutState.requestId ?: return
+        viewModelScope.launch {
+            updateCheckout { it.copy(isDelivering = true, delivered = false, deliveryError = null, deliveryPending = false) }
+            try {
+                val response = api.payWithWallet(WalletPayRequest(requestId = rid))
+                val body = response.body()
+                if (response.isSuccessful && body?.success == true) {
+                    updateCheckout { it.copy(isDelivering = false, delivered = true) }
+                    saveBeneficiaryIfNeeded()
+                } else {
+                    val msg = when {
+                        response.code() == 402 -> "insufficient_wallet_balance"
+                        else -> body?.message ?: "payment_failed"
+                    }
+                    updateCheckout { it.copy(isDelivering = false, deliveryError = msg) }
+                }
+            } catch (e: Exception) {
+                updateCheckout { it.copy(isDelivering = false, deliveryError = e.message ?: "an_error_occurred") }
             }
         }
     }

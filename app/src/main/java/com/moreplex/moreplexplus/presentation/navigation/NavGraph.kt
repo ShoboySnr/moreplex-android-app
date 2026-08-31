@@ -579,13 +579,6 @@ fun NavGraph(
                 onBackClick = { navController.popBackStack() }
             )
         }
-        
-        composable(Screen.MyProfile.route) {
-            com.moreplex.moreplexplus.presentation.more.MyProfileScreen(
-                onBackClick = { navController.popBackStack() },
-                onNavigateToSetting = { route -> navController.navigate(route) }
-            )
-        }
 
         composable(Screen.PersonalInformation.route) {
             com.moreplex.moreplexplus.presentation.more.PersonalInformationScreen(

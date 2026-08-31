@@ -29,8 +29,7 @@ fun AccountSettingsScreen(
         SettingItem(com.moreplex.moreplexplus.core.i18n.tr("profile_information"), com.moreplex.moreplexplus.core.i18n.tr("profile_subtitle"), Icons.Default.Person, "personal_information"),
         SettingItem(com.moreplex.moreplexplus.core.i18n.tr("NavBar.language"), com.moreplex.moreplexplus.core.i18n.tr("language_subtitle"), Icons.Default.Language, "language"),
         SettingItem(com.moreplex.moreplexplus.core.i18n.tr("notification"), com.moreplex.moreplexplus.core.i18n.tr("notifications_subtitle"), Icons.Default.Notifications, "notifications"),
-        SettingItem(com.moreplex.moreplexplus.core.i18n.tr("devices"), com.moreplex.moreplexplus.core.i18n.tr("account_active_sessions_subtitle"), Icons.Default.Devices, "devices"),
-        SettingItem(com.moreplex.moreplexplus.core.i18n.tr("security"), com.moreplex.moreplexplus.core.i18n.tr("security_subtitle"), Icons.Default.Security, "security")
+        SettingItem(com.moreplex.moreplexplus.core.i18n.tr("devices"), com.moreplex.moreplexplus.core.i18n.tr("account_active_sessions_subtitle"), Icons.Default.Devices, "devices")
     )
 
     Scaffold(

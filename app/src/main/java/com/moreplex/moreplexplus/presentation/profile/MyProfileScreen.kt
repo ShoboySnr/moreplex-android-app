@@ -44,10 +44,12 @@ fun MyProfileScreen(
         listOf(
             ProfileMenuItem("Personal Information", route = "personal_information"),
             ProfileMenuItem("My Subscription", route = "subscriptions"),
+            ProfileMenuItem("Wallet", route = "wallet"),
             ProfileMenuItem("Account Settings", route = "account_settings"),
             ProfileMenuItem("Notifications", route = "notifications_main"),
             ProfileMenuItem("My List", route = "my_list"),
-            ProfileMenuItem("Security", route = "security"),
+            ProfileMenuItem("Downloads", route = "downloads_screen"),
+            ProfileMenuItem("Change Password", route = "reset_password"),
             ProfileMenuItem("Contact Us", route = "contact_us"),
             ProfileMenuItem("Logout", action = onLogout, destructive = true)
         )

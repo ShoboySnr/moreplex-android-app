@@ -14,6 +14,7 @@ import javax.inject.Inject
 
 data class DownloadsUiState(
     val downloads: List<MovieDownload> = emptyList(),
+    val serverDownloads: List<MovieDownload> = emptyList(),
     val stats: DownloadStats? = null,
     val isLoading: Boolean = false,
     val error: String? = null,
@@ -33,7 +34,6 @@ class DownloadsViewModel @Inject constructor(
     init {
         observeLocalDownloads()
         loadFromServer()
-        pollActiveDownloads()
     }
 
     private fun observeLocalDownloads() {
@@ -48,7 +48,7 @@ class DownloadsViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
             downloadRepository.getDownloadsFromServer().fold(
-                onSuccess = { _uiState.update { it.copy(isLoading = false) } },
+                onSuccess = { list -> _uiState.update { it.copy(isLoading = false, serverDownloads = list) } },
                 onFailure = { e -> _uiState.update { it.copy(isLoading = false, error = e.message) } }
             )
             downloadRepository.getDownloadStats().fold(
@@ -58,25 +58,13 @@ class DownloadsViewModel @Inject constructor(
         }
     }
 
-    private fun pollActiveDownloads() {
-        viewModelScope.launch {
-            while (true) {
-                delay(5000)
-                _uiState.value.downloads.filter { it.isDownloading }.forEach { download ->
-                    downloadRepository.getDownloadStatus(download.downloadId)
-                }
-            }
-        }
-    }
-
     fun playDownload(download: MovieDownload) {
         if (_uiState.value.validatingId != null) return
         viewModelScope.launch {
             _uiState.update { it.copy(validatingId = download.downloadId) }
-            downloadRepository.validateLicense(download.downloadId).fold(
-                onSuccess = { streamUrl ->
-                    val url = streamUrl ?: download.downloadUrl
-                    _uiState.update { it.copy(validatingId = null, playUrl = url) }
+            downloadRepository.getPlaybackFilePath(download.downloadId).fold(
+                onSuccess = { fileUri ->
+                    _uiState.update { it.copy(validatingId = null, playUrl = fileUri) }
                 },
                 onFailure = { e ->
                     _uiState.update { it.copy(validatingId = null, error = e.message) }
@@ -86,6 +74,16 @@ class DownloadsViewModel @Inject constructor(
     }
 
     fun clearPlayUrl() = _uiState.update { it.copy(playUrl = null) }
+
+    fun redownload(download: MovieDownload) {
+        downloadRepository.startDownload(
+            download.movieId,
+            download.movieSlug,
+            download.movieTitle,
+            download.moviePoster,
+            download.quality ?: "720p"
+        )
+    }
 
     fun deleteDownload(downloadId: String) {
         viewModelScope.launch {

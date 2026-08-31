@@ -15,7 +15,7 @@ import com.moreplex.moreplexplus.data.local.entity.MovieEntity
         ContinueWatchingEntity::class,
         DownloadEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class MoreplexDatabase : RoomDatabase() {

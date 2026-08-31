@@ -9,6 +9,9 @@ interface DownloadRepository {
     suspend fun getDownloadsFromServer(): Result<List<MovieDownload>>
     suspend fun getDownloadStats(): Result<DownloadStats>
     suspend fun initiateDownload(movieId: Int, quality: String = "720p"): Result<MovieDownload>
+    fun startDownload(movieId: Int, slug: String, title: String, poster: String?, quality: String)
+    suspend fun performDownload(movieId: Int, slug: String, title: String, poster: String?, quality: String): Boolean
+    suspend fun getPlaybackFilePath(downloadId: String): Result<String>
     suspend fun getDownloadStatus(downloadId: String): Result<MovieDownload>
     suspend fun deleteDownload(downloadId: String): Result<Unit>
     suspend fun checkMovieDownload(slug: String): Result<MovieDownload?>

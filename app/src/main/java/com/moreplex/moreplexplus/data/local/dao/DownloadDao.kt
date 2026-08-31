@@ -21,6 +21,9 @@ interface DownloadDao {
     @Query("UPDATE downloads SET status = :status, progress = :progress, downloadUrl = :url, localFilePath = :localPath, completedAt = :completedAt WHERE downloadId = :downloadId")
     suspend fun updateStatus(downloadId: String, status: String, progress: Int, url: String?, localPath: String?, completedAt: String?)
 
+    @Query("UPDATE downloads SET licenseKey = :key WHERE downloadId = :downloadId")
+    suspend fun updateLicenseKey(downloadId: String, key: String?)
+
     @Query("DELETE FROM downloads WHERE downloadId = :downloadId")
     suspend fun delete(downloadId: String)
 

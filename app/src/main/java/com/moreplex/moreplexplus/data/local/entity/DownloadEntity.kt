@@ -22,5 +22,6 @@ data class DownloadEntity(
     val completedAt: String?,
     val expiresAt: String?,
     val isExpired: Boolean,
+    val licenseKey: String? = null,
     val cachedAt: Long = System.currentTimeMillis()
 )

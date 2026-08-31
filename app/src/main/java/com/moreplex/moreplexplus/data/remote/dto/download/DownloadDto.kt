@@ -48,21 +48,40 @@ data class DownloadStatsResponse(
 )
 
 data class InitiateDownloadResponse(
-    @SerializedName("status") val status: String?,
+    @SerializedName("success") val success: Boolean?,
     @SerializedName("message") val message: String?,
-    @SerializedName("data") val data: MovieDownloadDto?
+    @SerializedName("download") val download: InitiateDownloadData?
+)
+
+data class InitiateDownloadData(
+    @SerializedName("download_id") val downloadId: String?,
+    @SerializedName("status") val status: String?,
+    @SerializedName("quality") val quality: String?,
+    @SerializedName("movie") val movie: DownloadMovieDto?
 )
 
 data class DownloadStatusResponse(
-    @SerializedName("status") val status: String?,
-    @SerializedName("data") val data: DownloadStatusData?
+    @SerializedName("success") val success: Boolean?,
+    @SerializedName("download") val download: DownloadStatusData?
 )
 
 data class DownloadStatusData(
     @SerializedName("status") val status: String?,
-    @SerializedName("progress") val progress: Int?,
-    @SerializedName("download_url") val downloadUrl: String?,
-    @SerializedName("error") val error: String?
+    @SerializedName("progress") val progress: Int?
+)
+
+data class DownloadManifestResponse(
+    @SerializedName("success") val success: Boolean?,
+    @SerializedName("manifest") val manifest: DownloadManifestDto?
+)
+
+data class DownloadManifestDto(
+    @SerializedName("url") val url: String?,
+    @SerializedName("total_bytes") val totalBytes: Long?,
+    @SerializedName("chunk_size") val chunkSize: Int?,
+    @SerializedName("total_chunks") val totalChunks: Int?,
+    @SerializedName("iv_size") val ivSize: Int?,
+    @SerializedName("encryption_chunk_size") val encryptionChunkSize: Int?
 )
 
 data class MovieDownloadCheckResponse(
@@ -79,13 +98,12 @@ data class MovieDownloadCheckData(
 )
 
 data class ValidateLicenseResponse(
-    @SerializedName("status") val status: String?,
+    @SerializedName("success") val success: Boolean?,
     @SerializedName("message") val message: String?,
-    @SerializedName("data") val data: ValidateLicenseData?
+    @SerializedName("license") val license: LicenseData?
 )
 
-data class ValidateLicenseData(
-    @SerializedName("valid") val valid: Boolean?,
-    @SerializedName("stream_url") val streamUrl: String?,
+data class LicenseData(
+    @SerializedName("key") val key: String?,
     @SerializedName("expires_at") val expiresAt: String?
 )

@@ -2,6 +2,8 @@ package com.moreplex.moreplexplus.di
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.moreplex.moreplexplus.data.local.MoreplexDatabase
 import com.moreplex.moreplexplus.data.local.dao.ContinueWatchingDao
 import com.moreplex.moreplexplus.data.local.dao.DownloadDao
@@ -16,7 +18,13 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
-    
+
+    private val MIGRATION_2_3 = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE downloads ADD COLUMN licenseKey TEXT")
+        }
+    }
+
     @Provides
     @Singleton
     fun provideMoreplexDatabase(
@@ -27,6 +35,7 @@ object DatabaseModule {
             MoreplexDatabase::class.java,
             "moreplex_database"
         )
+            .addMigrations(MIGRATION_2_3)
             .fallbackToDestructiveMigration()
             .build()
     }
