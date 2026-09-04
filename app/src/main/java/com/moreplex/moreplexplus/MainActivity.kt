@@ -37,13 +37,6 @@ class MainActivity : AppCompatActivity() {
     private companion object {
         const val HOME_URL = "https://and.moreplex.com"
         const val SITE_HOST = "and.moreplex.com"
-
-        // Purchase routes are blocked so the app can never reach a non-Play payment flow.
-        val BLOCKED_PATHS = listOf(
-            "/select-plan",
-            "/my-profile/subscriptions",
-            "/verify-payment"
-        )
     }
 
     private lateinit var appUpdateManager: AppUpdateManager
@@ -117,8 +110,8 @@ class MainActivity : AppCompatActivity() {
                 request: WebResourceRequest
             ): Boolean {
                 if (!request.isForMainFrame) return false
-                if (!isAllowed(request.url)) {
-                    onPurchaseFlowBlocked()
+                if (!isSiteHost(request.url)) {
+                    openInBrowser(request.url.toString())
                     return true
                 }
                 return false
@@ -127,14 +120,6 @@ class MainActivity : AppCompatActivity() {
             override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
                 super.doUpdateVisitedHistory(view, url, isReload)
                 backCallback.isEnabled = view.canGoBack()
-
-                // shouldOverrideUrlLoading does not fire for the site's client-side
-                // (History API) navigations, so blocked routes are caught here too.
-                if (!isAllowed(Uri.parse(url))) {
-                    view.stopLoading()
-                    if (view.canGoBack()) view.goBack() else view.loadUrl(HOME_URL)
-                    onPurchaseFlowBlocked()
-                }
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
@@ -180,22 +165,9 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /**
-     * Allows navigation only within and.moreplex.com and outside the purchase routes.
-     */
-    private fun isAllowed(uri: Uri): Boolean {
+    private fun isSiteHost(uri: Uri): Boolean {
         val host = uri.host ?: return false
-        if (host != SITE_HOST && !host.endsWith(".$SITE_HOST")) return false
-        val path = uri.path.orEmpty()
-        return BLOCKED_PATHS.none { path.contains(it, ignoreCase = true) }
-    }
-
-    private fun onPurchaseFlowBlocked() {
-        if (isFinishing || isDestroyed) return
-        AlertDialog.Builder(this)
-            .setMessage(R.string.purchase_unavailable_message)
-            .setPositiveButton(android.R.string.ok, null)
-            .show()
+        return host == SITE_HOST || host.endsWith(".$SITE_HOST")
     }
 
     private fun showError() {
@@ -211,7 +183,6 @@ class MainActivity : AppCompatActivity() {
     private fun openInBrowser(url: String) {
         try {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-            Toast.makeText(this, R.string.download_started, Toast.LENGTH_SHORT).show()
         } catch (e: ActivityNotFoundException) {
             Toast.makeText(this, R.string.download_failed, Toast.LENGTH_SHORT).show()
         }
