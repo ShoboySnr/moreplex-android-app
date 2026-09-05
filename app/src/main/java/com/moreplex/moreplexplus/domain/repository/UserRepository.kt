@@ -19,6 +19,10 @@ interface UserRepository {
     // Account devices (concurrent viewing)
     suspend fun getDevices(): Result<List<Device>>
     suspend fun signOutAllDevices(): Result<Unit>
+    suspend fun removeDevice(deviceId: Int): Result<Unit>
+    suspend fun getDeviceSlotPrice(): Result<com.moreplex.moreplexplus.data.remote.dto.device.DeviceSlotPriceDto>
+    suspend fun purchaseDeviceSlot(provider: String?, returnUrl: String?): Result<com.moreplex.moreplexplus.data.remote.dto.device.PurchaseSlotDataDto>
+    suspend fun purchaseDeviceChange(provider: String?, returnUrl: String?): Result<com.moreplex.moreplexplus.data.remote.dto.device.PurchaseSlotDataDto>
 
     // Device Keys
     suspend fun getDeviceKeys(): Result<List<DeviceKey>>

@@ -17,8 +17,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
 import com.moreplex.moreplexplus.domain.model.Device
 import com.moreplex.moreplexplus.presentation.components.ThreeDotsLoader
+import com.moreplex.moreplexplus.presentation.payment.PaymentWebViewActivity
 import com.moreplex.moreplexplus.core.i18n.tr
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -32,6 +37,29 @@ fun DevicesScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showSignOutDialog by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+
+    val paymentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == PaymentWebViewActivity.RESULT_SUCCESS) {
+            viewModel.loadDevices()
+            viewModel.loadSlotPrice()
+        }
+    }
+
+    val addDeviceTitle = tr("add_device")
+    fun startAddDevice() {
+        viewModel.startPurchase("https://and.moreplex.com/devices/payment") { url, reference ->
+            val intent = Intent(context, PaymentWebViewActivity::class.java).apply {
+                putExtra(PaymentWebViewActivity.EXTRA_PAYMENT_URL, url)
+                putExtra(PaymentWebViewActivity.EXTRA_TITLE, addDeviceTitle)
+                putExtra(PaymentWebViewActivity.EXTRA_REQUEST_ID, reference)
+                putExtra(PaymentWebViewActivity.EXTRA_VERIFY_TYPE, "device_slot")
+            }
+            paymentLauncher.launch(intent)
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -88,7 +116,23 @@ fun DevicesScreen(
                             fontSize = 13.sp, color = Color.Gray, modifier = Modifier.padding(bottom = 4.dp)
                         )
                     }
-                    items(uiState.devices, key = { it.id }) { device -> DeviceCard(device) }
+                    items(uiState.devices, key = { it.id }) { device ->
+                        DeviceCard(
+                            device = device,
+                            removing = uiState.removingId == device.id,
+                            onRemove = { viewModel.removeDevice(device.id) }
+                        )
+                    }
+
+                    uiState.slotPrice?.takeIf { it.available == true }?.let { price ->
+                        item {
+                            AddDeviceCard(
+                                priceLabel = formatMoney(price.amount ?: 0, price.currency ?: "NGN"),
+                                purchasing = uiState.purchasing,
+                                onAdd = { startAddDevice() }
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -117,7 +161,7 @@ fun DevicesScreen(
 }
 
 @Composable
-private fun DeviceCard(device: Device) {
+private fun DeviceCard(device: Device, removing: Boolean = false, onRemove: () -> Unit = {}) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = Color(0xFF1A1A1A),
@@ -152,6 +196,45 @@ private fun DeviceCard(device: Device) {
                     Text("${tr("last_watched")}: $date", fontSize = 12.sp, color = Color.Gray)
                 }
             }
+            if (!device.isCurrent) {
+                if (removing) {
+                    ThreeDotsLoader(dotSize = 6.dp, dotColor = Color.Gray)
+                } else {
+                    TextButton(onClick = onRemove) {
+                        Text(tr("remove"), color = Color(0xFFE50914), fontSize = 13.sp)
+                    }
+                }
+            }
         }
     }
 }
+
+@Composable
+private fun AddDeviceCard(priceLabel: String, purchasing: Boolean, onAdd: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = Color(0xFF1A1A1A),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(tr("add_a_device"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+            Text(
+                tr("add_device_hint").ifBlank {
+                    "Add an extra device for $priceLabel per billing cycle. Remove a device anytime to free a slot."
+                },
+                fontSize = 12.sp, color = Color.Gray
+            )
+            Spacer(Modifier.height(4.dp))
+            Button(
+                onClick = onAdd,
+                enabled = !purchasing,
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE50914), contentColor = Color.White)
+            ) {
+                Text(if (purchasing) tr("please_wait") else "${tr("add_device")} • $priceLabel", color = Color.White)
+            }
+        }
+    }
+}
+
+private fun formatMoney(amount: Int, currency: String): String =
+    if (currency == "NGN") "₦${"%,d".format(amount)}" else "$currency ${"%,d".format(amount)}"

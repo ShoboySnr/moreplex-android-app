@@ -6,6 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.moreplex.moreplexplus.data.local.preferences.PreferencesManager
 import com.moreplex.moreplexplus.domain.model.Profile
 import com.moreplex.moreplexplus.domain.repository.ProfileRepository
+import com.moreplex.moreplexplus.domain.repository.ProfileActivation
+import com.moreplex.moreplexplus.domain.repository.UserRepository
+import com.moreplex.moreplexplus.data.remote.dto.device.DeviceSlotPriceDto
 import com.moreplex.moreplexplus.domain.usecase.profile.GetProfilesUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,16 +23,22 @@ data class BrowseProfilesState(
     val isLoading: Boolean = false,
     val error: String? = null,
     val isCheckingDevice: Boolean = false,
-    val deviceLimitError: String? = null
+    val deviceLimitError: String? = null,
+    val deviceChangeRequired: Boolean = false,
+    val changeFee: DeviceSlotPriceDto? = null
 )
 
 @HiltViewModel
 class BrowseProfilesViewModel @Inject constructor(
     private val getProfilesUseCase: GetProfilesUseCase,
     private val profileRepository: ProfileRepository,
+    private val userRepository: UserRepository,
     private val preferencesManager: PreferencesManager,
     private val localizationManager: LocalizationManager
 ) : ViewModel() {
+
+    private var pendingProfile: Profile? = null
+    private var pendingOnAllowed: (() -> Unit)? = null
 
     private val _state = MutableStateFlow(BrowseProfilesState())
     val state: StateFlow<BrowseProfilesState> = _state.asStateFlow()
@@ -62,11 +71,7 @@ class BrowseProfilesViewModel @Inject constructor(
             profileRepository.checkDeviceLimit(profile.id.toString()).fold(
                 onSuccess = { canAddDevice ->
                     if (canAddDevice) {
-                        preferencesManager.saveProfileId(profile.id.toString())
-                        preferencesManager.saveProfileName(profile.name)
-                        preferencesManager.saveProfilePicture(profile.picture)
-                        _state.update { it.copy(isCheckingDevice = false) }
-                        onAllowed()
+                        activateAndProceed(profile, onAllowed)
                     } else {
                         _state.update {
                             it.copy(
@@ -84,6 +89,63 @@ class BrowseProfilesViewModel @Inject constructor(
                         )
                     }
                 }
+            )
+        }
+    }
+
+    private fun activateAndProceed(profile: Profile, onAllowed: () -> Unit) {
+        viewModelScope.launch {
+            when (val outcome = profileRepository.activateForSelection(profile.id)) {
+                is ProfileActivation.Allowed -> {
+                    preferencesManager.saveProfileId(profile.id.toString())
+                    preferencesManager.saveProfileName(profile.name)
+                    preferencesManager.saveProfilePicture(profile.picture)
+                    _state.update { it.copy(isCheckingDevice = false) }
+                    onAllowed()
+                }
+                is ProfileActivation.ChangeFeeRequired -> {
+                    pendingProfile = profile
+                    pendingOnAllowed = onAllowed
+                    _state.update {
+                        it.copy(isCheckingDevice = false, deviceChangeRequired = true, changeFee = outcome.fee)
+                    }
+                }
+                is ProfileActivation.Failed -> {
+                    _state.update { it.copy(isCheckingDevice = false, deviceLimitError = outcome.message) }
+                }
+            }
+        }
+    }
+
+    // Called after the device-change fee is paid — retries activation (the credit is now consumed).
+    fun retryAfterChangePayment() {
+        val profile = pendingProfile
+        val onAllowed = pendingOnAllowed
+        _state.update { it.copy(deviceChangeRequired = false, changeFee = null) }
+        if (profile != null && onAllowed != null) {
+            _state.update { it.copy(isCheckingDevice = true) }
+            activateAndProceed(profile, onAllowed)
+        }
+    }
+
+    fun dismissDeviceChange() {
+        pendingProfile = null
+        pendingOnAllowed = null
+        _state.update { it.copy(deviceChangeRequired = false, changeFee = null) }
+    }
+
+    // Starts the change-fee payment; delivers the gateway URL + reference to the screen to launch.
+    fun startChangePurchase(returnUrl: String, onLaunch: (url: String, reference: String) -> Unit) {
+        viewModelScope.launch {
+            val provider = _state.value.changeFee?.defaultProvider
+            userRepository.purchaseDeviceChange(provider, returnUrl).fold(
+                onSuccess = { data ->
+                    val url = data.redirectUrl
+                    val ref = data.reference
+                    if (!url.isNullOrBlank() && !ref.isNullOrBlank()) onLaunch(url, ref)
+                    else _state.update { it.copy(deviceLimitError = "Payment could not be started") }
+                },
+                onFailure = { e -> _state.update { it.copy(deviceLimitError = e.message) } }
             )
         }
     }

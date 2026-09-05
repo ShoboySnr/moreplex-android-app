@@ -218,6 +218,60 @@ class UserRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun removeDevice(deviceId: Int): Result<Unit> {
+        return try {
+            val locale = getLocale()
+            val profileId = preferencesManager.profileId.first()
+                ?: return Result.failure(Exception("No profile selected"))
+            val response = api.removeDevice(profileId.toString(), deviceId, locale)
+            if (response.isSuccessful) Result.success(Unit)
+            else Result.failure(Exception("Failed to remove device"))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun getDeviceSlotPrice(): Result<com.moreplex.moreplexplus.data.remote.dto.device.DeviceSlotPriceDto> {
+        return try {
+            val response = api.getDeviceSlotPrice(getLocale())
+            val data = response.body()?.data
+            if (response.isSuccessful && data != null) Result.success(data)
+            else Result.failure(Exception("Failed to fetch device price"))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun purchaseDeviceSlot(provider: String?, returnUrl: String?): Result<com.moreplex.moreplexplus.data.remote.dto.device.PurchaseSlotDataDto> {
+        return try {
+            val body = buildMap {
+                provider?.let { put("provider", it) }
+                returnUrl?.let { put("return_url", it) }
+            }
+            val response = api.purchaseDeviceSlot(body)
+            val data = response.body()?.data
+            if (response.isSuccessful && data != null) Result.success(data)
+            else Result.failure(Exception(response.body()?.message ?: "Could not start device purchase"))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun purchaseDeviceChange(provider: String?, returnUrl: String?): Result<com.moreplex.moreplexplus.data.remote.dto.device.PurchaseSlotDataDto> {
+        return try {
+            val body = buildMap {
+                provider?.let { put("provider", it) }
+                returnUrl?.let { put("return_url", it) }
+            }
+            val response = api.purchaseDeviceChange(body)
+            val data = response.body()?.data
+            if (response.isSuccessful && data != null) Result.success(data)
+            else Result.failure(Exception(response.body()?.message ?: "Could not start device-change payment"))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     override suspend fun getDeviceKeys(): Result<List<DeviceKey>> {
         return try {
             val locale = getLocale()

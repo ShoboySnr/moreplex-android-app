@@ -51,6 +51,16 @@ fun BrowseProfilesScreen(
     var showEditIcons by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val switchDeviceTitle = tr("switch_device")
+
+    val changePaymentLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == com.moreplex.moreplexplus.presentation.payment.PaymentWebViewActivity.RESULT_SUCCESS) {
+            viewModel.retryAfterChangePayment()
+        }
+    }
 
     // Reload profiles whenever this screen returns to the foreground (e.g. coming back
     // from Edit Profile) so an updated profile picture reflects immediately.
@@ -192,6 +202,47 @@ fun BrowseProfilesScreen(
                         onClick = { viewModel.clearDeviceLimitError() },
                         colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFE50914))
                     ) { Text(tr("ok")) }
+                }
+            )
+        }
+
+        // Device change beyond the free allowance — pay the change fee to switch device.
+        if (state.deviceChangeRequired) {
+            val fee = state.changeFee
+            val feeLabel = fee?.amount?.let {
+                if (fee.currency == "NGN") "₦${"%,d".format(it)}" else "${fee.currency} ${"%,d".format(it)}"
+            } ?: ""
+            AlertDialog(
+                onDismissRequest = { viewModel.dismissDeviceChange() },
+                title = { Text(tr("switch_device"), color = Color.White) },
+                text = {
+                    Text(
+                        "${tr("device_change_fee_message")}${if (feeLabel.isNotEmpty()) " ($feeLabel)" else ""}.",
+                        color = Color.Gray
+                    )
+                },
+                containerColor = Color(0xFF1A1A1A),
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            viewModel.startChangePurchase("https://and.moreplex.com/devices/payment?type=change") { url, reference ->
+                                val intent = android.content.Intent(context, com.moreplex.moreplexplus.presentation.payment.PaymentWebViewActivity::class.java).apply {
+                                    putExtra(com.moreplex.moreplexplus.presentation.payment.PaymentWebViewActivity.EXTRA_PAYMENT_URL, url)
+                                    putExtra(com.moreplex.moreplexplus.presentation.payment.PaymentWebViewActivity.EXTRA_TITLE, switchDeviceTitle)
+                                    putExtra(com.moreplex.moreplexplus.presentation.payment.PaymentWebViewActivity.EXTRA_REQUEST_ID, reference)
+                                    putExtra(com.moreplex.moreplexplus.presentation.payment.PaymentWebViewActivity.EXTRA_VERIFY_TYPE, "device_change")
+                                }
+                                changePaymentLauncher.launch(intent)
+                            }
+                        },
+                        colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFE50914))
+                    ) { Text(if (feeLabel.isNotEmpty()) "${tr("pay")} $feeLabel" else tr("pay")) }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = { viewModel.dismissDeviceChange() },
+                        colors = ButtonDefaults.textButtonColors(contentColor = Color.Gray)
+                    ) { Text(tr("cancel")) }
                 }
             )
         }

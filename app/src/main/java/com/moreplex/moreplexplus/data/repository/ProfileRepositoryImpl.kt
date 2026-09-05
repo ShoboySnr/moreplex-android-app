@@ -174,6 +174,31 @@ class ProfileRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun activateForSelection(id: Int): com.moreplex.moreplexplus.domain.repository.ProfileActivation {
+        return try {
+            val locale = preferencesManager.locale.first()
+            val response = api.activateProfile(id, locale)
+
+            if (response.isSuccessful) {
+                com.moreplex.moreplexplus.domain.repository.ProfileActivation.Allowed
+            } else if (response.code() == 402) {
+                val body = response.errorBody()?.string()
+                val parsed = try {
+                    com.google.gson.Gson().fromJson(body, com.moreplex.moreplexplus.data.remote.dto.device.ActivateBlockedResponse::class.java)
+                } catch (e: Exception) { null }
+                if (parsed?.code == "device_change_fee_required") {
+                    com.moreplex.moreplexplus.domain.repository.ProfileActivation.ChangeFeeRequired(parsed.data?.changeFee)
+                } else {
+                    com.moreplex.moreplexplus.domain.repository.ProfileActivation.Failed(parsed?.message ?: Constants.ErrorMessages.UNKNOWN_ERROR)
+                }
+            } else {
+                com.moreplex.moreplexplus.domain.repository.ProfileActivation.Failed(response.message() ?: Constants.ErrorMessages.UNKNOWN_ERROR)
+            }
+        } catch (e: Exception) {
+            com.moreplex.moreplexplus.domain.repository.ProfileActivation.Failed(e.localizedMessage ?: Constants.ErrorMessages.SERVER_ERROR)
+        }
+    }
+
     override suspend fun checkDeviceLimit(profileId: String): Result<Boolean> {
         // The endpoint returns HTTP 200 when a device can be added and HTTP 403
         // ("Device limit reached") when it can't (404 means no restriction is set).

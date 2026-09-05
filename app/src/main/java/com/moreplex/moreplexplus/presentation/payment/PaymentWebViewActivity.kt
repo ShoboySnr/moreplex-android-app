@@ -107,6 +107,14 @@ class PaymentWebViewActivity : ComponentActivity() {
                             }
                             r.isSuccessful && r.body()?.success == true
                         }
+                        "device_slot" -> {
+                            val r = api.verifyDeviceSlot(requestId)
+                            r.isSuccessful && r.body()?.success == true
+                        }
+                        "device_change" -> {
+                            val r = api.verifyDeviceChange(requestId)
+                            r.isSuccessful && r.body()?.success == true
+                        }
                         else -> {
                             val r = api.verifyAirtime(requestId)
                             // Check for vtpass_failed status - payment successful but delivery failed

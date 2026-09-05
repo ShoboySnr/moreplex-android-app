@@ -90,3 +90,58 @@ data class DecoderDto(
     @SerializedName("created_at")
     val createdAt: String
 )
+
+// ==================== Extra Device Slots (paid, per billing cycle) ====================
+
+data class DeviceSlotPriceResponse(
+    @SerializedName("success") val success: Boolean?,
+    @SerializedName("data") val data: DeviceSlotPriceDto?
+)
+
+data class DeviceSlotPriceDto(
+    @SerializedName("available") val available: Boolean?,
+    @SerializedName("currency") val currency: String?,
+    @SerializedName("amount") val amount: Int?,
+    @SerializedName("default_provider") val defaultProvider: String?
+)
+
+data class PurchaseSlotResponse(
+    @SerializedName("success") val success: Boolean?,
+    @SerializedName("message") val message: String?,
+    @SerializedName("data") val data: PurchaseSlotDataDto?
+)
+
+data class PurchaseSlotDataDto(
+    @SerializedName("provider") val provider: String?,
+    @SerializedName("reference") val reference: String?,
+    @SerializedName("redirect_url") val redirectUrl: String?
+)
+
+data class DeviceSlotVerifyResponse(
+    @SerializedName("success") val success: Boolean?,
+    @SerializedName("message") val message: String?
+)
+
+data class DeviceChangeStatusResponse(
+    @SerializedName("success") val success: Boolean?,
+    @SerializedName("data") val data: DeviceChangeStatusData?
+)
+
+data class DeviceChangeStatusData(
+    @SerializedName("free_change_available") val freeChangeAvailable: Boolean?,
+    @SerializedName("changes_in_window") val changesInWindow: Int?,
+    @SerializedName("window_months") val windowMonths: Int?,
+    @SerializedName("next_free_change_at") val nextFreeChangeAt: String?,
+    @SerializedName("change_fee") val changeFee: DeviceSlotPriceDto?
+)
+
+data class ActivateBlockedResponse(
+    @SerializedName("code") val code: String?,
+    @SerializedName("message") val message: String?,
+    @SerializedName("data") val data: ActivateBlockedData?
+)
+
+data class ActivateBlockedData(
+    @SerializedName("change_fee") val changeFee: DeviceSlotPriceDto?,
+    @SerializedName("next_free_change_at") val nextFreeChangeAt: String?
+)

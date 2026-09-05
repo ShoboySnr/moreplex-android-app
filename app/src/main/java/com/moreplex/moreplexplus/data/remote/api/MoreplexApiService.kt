@@ -301,6 +301,43 @@ interface MoreplexApiService {
         @Query("locale") locale: String
     ): Response<Unit>
 
+    @DELETE("accounts/{profileId}/devices/{deviceId}")
+    suspend fun removeDevice(
+        @Path("profileId") profileId: String,
+        @Path("deviceId") deviceId: Int,
+        @Query("locale") locale: String
+    ): Response<Unit>
+
+    @GET("devices/slot-price")
+    suspend fun getDeviceSlotPrice(
+        @Query("locale") locale: String
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.device.DeviceSlotPriceResponse>
+
+    @POST("devices/purchase-slot")
+    suspend fun purchaseDeviceSlot(
+        @Body body: Map<String, String>
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.device.PurchaseSlotResponse>
+
+    @GET("devices/verify-slot/{reference}")
+    suspend fun verifyDeviceSlot(
+        @Path("reference") reference: String
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.device.DeviceSlotVerifyResponse>
+
+    @GET("devices/change-status")
+    suspend fun deviceChangeStatus(
+        @Query("locale") locale: String
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.device.DeviceChangeStatusResponse>
+
+    @POST("devices/purchase-change")
+    suspend fun purchaseDeviceChange(
+        @Body body: Map<String, String>
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.device.PurchaseSlotResponse>
+
+    @GET("devices/verify-change/{reference}")
+    suspend fun verifyDeviceChange(
+        @Path("reference") reference: String
+    ): Response<com.moreplex.moreplexplus.data.remote.dto.device.DeviceSlotVerifyResponse>
+
     // ==================== Live TV ====================
     
     @GET("readEpg")
